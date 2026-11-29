@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Westby Systems</title>
+<meta name="description" content="Westby Systems Ltd. Uncrewed Aircraft and Autonomous Solutions.">
+<meta property="og:title" content="Westby Systems">
+<meta property="og:description" content="Uncrewed Aircraft and Autonomous Solutions.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css">
+<style>
+/* ===== Variant C: logo bar top left; headline and message centred ===== */
+body{min-height:100vh;display:flex;flex-direction:column}
+.nav{background:var(--surface-200);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;height:64px}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:var(--space-16) 0;text-align:center}
+.centre{display:flex;flex-direction:column;align-items:center}
+.centre .body-l{color:var(--ink-muted);margin-top:var(--space-6)}
+.docband .wrap{justify-content:center}
+
+/* ===== Headline brackets + typed subtitle (from the "Westby Homepage Headline Final" design) ===== */
+.hwrap{position:relative;display:inline-block;max-width:100%;--bx:clamp(8px,3vw,28px)}
+.draft{--p:1;position:absolute;inset:-14px calc(-1 * var(--bx));pointer-events:none;opacity:var(--p)}  /* --p = bracket progress 0 to 1, set by the script */
+.draft .br{position:absolute;width:22px;height:22px}
+.draft .br::before,.draft .br::after{content:"";position:absolute;background:var(--blue)}
+.draft .br::before{height:1.5px;width:calc(22px * var(--p))}
+.draft .br::after{width:1.5px;height:calc(22px * var(--p))}
+.draft .tl{top:0;left:0}.draft .tr{top:0;right:0}.draft .bl{bottom:0;left:0}.draft .bk{bottom:0;right:0}
+.draft .tl::before,.draft .tl::after{top:0;left:0}
+.draft .tr::before,.draft .tr::after{top:0;right:0}
+.draft .bl::before,.draft .bl::after{bottom:0;left:0}
+.draft .bk::before,.draft .bk::after{bottom:0;right:0}
+.typed{white-space:pre-wrap}
+.typed .rest{visibility:hidden}
+.caret{display:inline-block;width:.275em;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--blue);animation:ws-caret 1s steps(2) infinite}
+@keyframes ws-caret{50%{opacity:0}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){.caret{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <span class="lockup"><img src="assets/westby-mark.svg" alt="" aria-hidden="true"><span class="lockup__text"><span class="lockup__name">WESTBY</span><span class="lockup__sub">SYSTEMS</span></span></span>
+  </div>
+</header>
+<main>
+  <div class="wrap centre">
+    <div class="hwrap">
+      <div class="draft" id="draft" aria-hidden="true">
+        <span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bk"></span>
+      </div>
+      <h1 class="display-xl">Westby Systems</h1>
+    </div>
+    <p class="body-l"><span class="sr-only">Uncrewed Aircraft and Autonomous Solutions.</span><span class="typed" id="typed" aria-hidden="true"><span class="done">Uncrewed Aircraft and Autonomous Solutions.</span><span class="caret"></span><span class="rest"></span></span></p>
+  </div>
+</main>
+<footer class="docband"><div class="wrap micro"><span>Westby Systems Ltd.</span><span>&copy; 2026</span></div></footer>
+<script>
+/* Types the subtitle out. The corner brackets draw in and fade in together at one steady rate,
+   starting with the first letter and finishing 0.5 s after the last letter appears. */
+(function(){
+  var box=document.getElementById('typed'), br=document.getElementById('draft');
+  if(!box||!br||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var done=box.querySelector('.done'), rest=box.querySelector('.rest'), text=done.textContent, i=0,
+      START=500, STEP=45, TAIL=500, DURATION=text.length*STEP+TAIL, t0;
+  done.textContent=''; rest.textContent=text; br.style.setProperty('--p',0);  /* hidden remainder keeps the width fixed */
+  function type(){ i++; done.textContent=text.slice(0,i); rest.textContent=text.slice(i); if(i<text.length) setTimeout(type,STEP); }
+  function brackets(now){ if(t0===undefined) t0=now; var p=Math.min((now-t0)/DURATION,1); br.style.setProperty('--p',p); if(p<1) requestAnimationFrame(brackets); }
+  setTimeout(function(){ type(); requestAnimationFrame(brackets); },START);
+})();
+</script>
+</body>
+</html>

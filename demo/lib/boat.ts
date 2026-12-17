@@ -146,6 +146,9 @@ export async function createRun(opts: {
     env: opts.env,
     files: [{ path: "/home/user/studio/job.json", content: JSON.stringify(opts.job, null, 2) }, ...opts.files],
     setupScript: opts.setupScript,
+    // The run machine gets none of the Boat account's own logins or secrets (GitHub token, agent
+    // sign-ins): only the variables in "env" above.
+    noEnv: true,
   };
   if (opts.from) body.from = opts.from;
   const r = await boat("/sandboxes", {

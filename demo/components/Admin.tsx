@@ -1,0 +1,163 @@
+"use client";
+// The owner's control panel: everything Studio has, plus the controls and the money.
+import { useEffect, useState } from "react";
+import type { Me } from "@/lib/types";
+import NewRun, { type OwnerOptions } from "./NewRun";
+import RunView from "./RunView";
+import { RunList, useRuns } from "./Studio";
+import { api, clock } from "./util";
+
+type Account = {
+  hoursLeft: number | null;
+  hoursIncluded: number | null;
+  periodEnd: string | null;
+  running: number | null;
+  walletDollars: number | null;
+  planDollars: number | null;
+  settings: { snapshot: string | null; machineType: string; aiKey: boolean; pretend: boolean };
+};
+
+const STEP_IDS = "download, script, match, listen, camera, rounds, assemble, clips, direct, build, render, premiere, check";
+
+export default function Admin({ me }: { me: Me }) {
+  const { runs, problem, refresh } = useRuns();
+  const [open, setOpen] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [accountProblem, setAccountProblem] = useState<string | null>(null);
+  const [opt, setOpt] = useState<OwnerOptions>({ ai: true, premiere: true, previewHeight: 720, machineType: "large", directorModel: null, onlySteps: null });
+  const [only, setOnly] = useState("");
+  const [redo, setRedo] = useState("");
+
+  useEffect(() => {
+    api<{ account: Account }>("/api/account")
+      .then((r) => {
+        setAccount(r.account);
+        setOpt((o) => ({ ...o, machineType: r.account.settings.machineType }));
+      })
+      .catch((e) => setAccountProblem(e.message));
+  }, []);
+
+  const on = (runs || []).filter((r) => r.machine === "up" || r.machine === "starting").length;
+  const spent = (runs || []).reduce((a, r) => a + (r.dollars || 0), 0);
+  const s = account?.settings;
+
+  return (
+    <>
+      <div className="hello">
+        <h1>Control panel</h1>
+        <p className="muted">Everything the Videos page can do, plus the settings, the machines and the money. Signed in as {me.email}.</p>
+      </div>
+
+      <section className="card">
+        <h2>Machines and money</h2>
+        {accountProblem && <p className="note bad">{accountProblem}</p>}
+        <div className="stats">
+          <div><b>{on}</b><span>Studio machines on now</span></div>
+          <div><b>{account?.running ?? "–"}</b><span>machines on in the whole Boat account</span></div>
+          <div><b>{account?.hoursLeft != null ? Math.round(account.hoursLeft) : "–"} h</b><span>machine time left{account?.periodEnd ? ` until ${clock(account.periodEnd)}` : ""}</span></div>
+          <div><b>${spent.toFixed(2)}</b><span>Studio machine time this month</span></div>
+        </div>
+        {s && (
+          <ul className="settings">
+            <li className={s.pretend ? "warn" : "ok"}>
+              {s.pretend ? "Rehearsal mode is ON: Start plays a practice run and builds nothing." : "Real runs: Start builds the video on Boat."}
+            </li>
+            <li className={s.aiKey ? "ok" : "warn"}>
+              {s.aiKey ? "AI key is set: runs use the AI director." : "No AI key is set, so runs cannot use the AI director yet."}
+            </li>
+            <li className={s.snapshot ? "ok" : "warn"}>
+              {s.snapshot ? `New runs start from the saved machine image "${s.snapshot}".` : "No saved machine image is set: runs start from a bare machine."}
+            </li>
+          </ul>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Owner controls for the next run</h2>
+        <p className="muted">These apply to runs you start from this page. Runs started from the Videos page always use the defaults: AI on, Premiere package on, 720p draft, large machine.</p>
+        <div className="grid">
+          <label className="check">
+            <input type="checkbox" checked={opt.ai !== false} onChange={(e) => setOpt({ ...opt, ai: e.target.checked })} /> Use the paid AI steps (clip descriptions and AI director)
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={opt.premiere !== false} onChange={(e) => setOpt({ ...opt, premiere: e.target.checked })} /> Make the Premiere package
+          </label>
+          <label>
+            AI director model (empty for the default)
+            <input value={opt.directorModel || ""} onChange={(e) => setOpt({ ...opt, directorModel: e.target.value.trim() || null })} placeholder="claude-opus-5-5" />
+          </label>
+          <label>
+            Draft size
+            <select value={opt.previewHeight} onChange={(e) => setOpt({ ...opt, previewHeight: Number(e.target.value) })}>
+              <option value={360}>360p (fast)</option>
+              <option value={540}>540p</option>
+              <option value={720}>720p</option>
+              <option value={1080}>1080p (slow)</option>
+            </select>
+          </label>
+          <label>
+            Machine size
+            <select value={opt.machineType} onChange={(e) => setOpt({ ...opt, machineType: e.target.value })}>
+              <option value="small">Small (2 cores, $0.018/h)</option>
+              <option value="default">Medium (4 cores, $0.036/h)</option>
+              <option value="large">Large (8 cores, $0.072/h)</option>
+            </select>
+          </label>
+          <label>
+            Redo these steps even if finished (empty for none)
+            <input
+              value={redo}
+              onChange={(e) => {
+                setRedo(e.target.value);
+                const ids = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
+                setOpt({ ...opt, redoSteps: ids.length ? ids : null });
+              }}
+              placeholder="for example: render, premiere"
+            />
+          </label>
+          <label>
+            Only these steps (empty for all)
+            <input
+              value={only}
+              onChange={(e) => {
+                setOnly(e.target.value);
+                const ids = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
+                setOpt({ ...opt, onlySteps: ids.length ? ids : null });
+              }}
+              placeholder={STEP_IDS}
+            />
+          </label>
+        </div>
+      </section>
+
+      <NewRun
+        pretend={me.pretend}
+        ownerOptions={opt}
+        onStarted={async (id) => {
+          await refresh();
+          setOpen(id);
+        }}
+      />
+      {open && (
+        <RunView
+          id={open}
+          admin
+          onChanged={async () => {
+            const r = await refresh();
+            if (r && !r.some((x) => x.id === open)) setOpen(null);
+          }}
+        />
+      )}
+
+      <section className="card">
+        <h2>All runs</h2>
+        {problem && <p className="note bad">{problem}</p>}
+        {runs == null && !problem ? <p className="muted">Loading…</p> : runs && <RunList runs={runs} open={open} onOpen={setOpen} admin />}
+        <p className="muted small">
+          A machine that is on costs money by the second and goes to sleep by itself (8 hours after starting, 2 hours after finishing). Asleep
+          costs nothing and keeps its files 14 days.
+        </p>
+      </section>
+    </>
+  );
+}

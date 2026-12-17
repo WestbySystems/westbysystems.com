@@ -1,0 +1,199 @@
+// Everything the website asks of Boat (https://boat.dev/api/v1). Server only: the key never
+// reaches the browser. The website only ever touches machines it started itself, which carry the
+// label app=tito-studio; every action checks that label first.
+import "server-only";
+import { HttpError } from "./auth";
+import type { MachineState, RunStatus, RunSummary } from "./types";
+
+const BASE = "https://boat.dev/api/v1";
+export const APP_LABEL = "tito-studio";
+export const STATUS_PATH = "/home/user/studio/status.json";
+export const LOG_PATH = "/home/user/studio/run.log";
+export const JOB_PATH = "/home/user/studio/job.json";
+const ID = /^bx_[23456789abcdefghjkmnpqrstuvwxyz]{8}$/;
+
+type Sandbox = {
+  id: string;
+  name?: string | null;
+  state: string;
+  error?: string | null;
+  labels?: Record<string, string>;
+  type?: string;
+  createdAt: string;
+  archiveAfter?: string | null;
+  cost?: { dollars: number };
+  setupStatus?: string | null;
+  setupError?: string | null;
+};
+
+async function boat(path: string, init?: RequestInit & { okStatuses?: number[] }): Promise<any> {
+  const key = process.env.BOAT_API_KEY;
+  if (!key) throw new HttpError(503, "Studio is not connected to its build machines yet (no Boat key).");
+  const res = await fetch(BASE + path, {
+    ...init,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init?.headers || {}) },
+    cache: "no-store",
+  });
+  let body: any = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  if (!res.ok && !(init?.okStatuses || []).includes(res.status)) {
+    const code = body?.code || body?.error?.code || res.status;
+    console.error("boat", path, res.status, code, body?.message);
+    const err = new HttpError(502, `The build machines answered with a problem (${code}).`);
+    (err as any).boatStatus = res.status;
+    (err as any).boatCode = code;
+    throw err;
+  }
+  return { status: res.status, ...(body || {}) };
+}
+
+function machineState(s: string): MachineState {
+  if (["ready", "idle", "running"].includes(s)) return "up";
+  if (["init", "provisioning", "provisioned", "cloning"].includes(s)) return "starting";
+  if (s === "archiving") return "stopping";
+  if (s === "archived") return "asleep";
+  return "gone";
+}
+
+function summary(s: Sandbox): RunSummary {
+  return {
+    id: s.id,
+    name: (s.name || "").replace(/^studio · /, "") || s.id,
+    video: s.labels?.video || "",
+    by: s.labels?.by || "",
+    machine: machineState(s.state),
+    rawState: s.state,
+    type: s.type || "",
+    createdAt: s.createdAt,
+    stopsAt: s.archiveAfter || null,
+    dollars: s.cost?.dollars ?? null,
+  };
+}
+
+export async function listRuns(withCost: boolean): Promise<RunSummary[]> {
+  const q = new URLSearchParams({ label: `app=${APP_LABEL}`, limit: "100" });
+  if (withCost) q.set("include", "cost");
+  const r = await boat(`/sandboxes?${q}`);
+  return ((r.sandboxes || []) as Sandbox[]).filter((s) => s.labels?.app === APP_LABEL).map(summary);
+}
+
+// Fetch one machine and refuse anything that is not a Studio run.
+export async function getRun(id: string): Promise<{ sandbox: Sandbox; summary: RunSummary }> {
+  if (!ID.test(id)) throw new HttpError(404, "No such run.");
+  const r = await boat(`/sandboxes/${id}`, { okStatuses: [404] });
+  const s = r.sandbox as Sandbox | undefined;
+  if (r.status === 404 || !s || s.labels?.app !== APP_LABEL) throw new HttpError(404, "No such run.");
+  return { sandbox: s, summary: summary(s) };
+}
+
+export async function readText(id: string, path: string): Promise<string | null> {
+  const r = await boat(`/sandboxes/${id}/files?path=${encodeURIComponent(path)}`, { okStatuses: [400, 404, 409, 413] });
+  if (r.status !== 200 || typeof r.content !== "string") return null;
+  return r.content;
+}
+
+export async function readStatus(id: string): Promise<{ status: RunStatus | null; problem: string | null }> {
+  const text = await readText(id, STATUS_PATH);
+  if (text == null) return { status: null, problem: null };
+  try {
+    return { status: JSON.parse(text) as RunStatus, problem: null };
+  } catch {
+    return { status: null, problem: "The progress report could not be read just now." };
+  }
+}
+
+export async function downloadLink(id: string, path: string): Promise<string | undefined> {
+  // Only files the runner put in its output folder may be handed out.
+  if (!path.startsWith("/home/user/studio/out/") || path.includes("..")) return undefined;
+  const r = await boat(`/sandboxes/${id}/files/download-url`, {
+    method: "POST",
+    body: JSON.stringify({ path, ttlSeconds: 3600 }),
+    okStatuses: [400, 404, 409],
+  });
+  return r.status === 200 && typeof r.url === "string" ? r.url : undefined;
+}
+
+export async function tailLog(id: string): Promise<string> {
+  const r = await boat(`/sandboxes/${id}/commands`, {
+    method: "POST",
+    body: JSON.stringify({ command: `tail -c 30000 ${LOG_PATH} 2>/dev/null || echo "(no log yet)"`, timeoutSeconds: 20 }),
+    okStatuses: [409],
+  });
+  return typeof r.stdout === "string" ? r.stdout : "(the machine is not answering)";
+}
+
+export async function createRun(opts: {
+  name: string;
+  video: string;
+  by: string;
+  type: string;
+  job: object;
+  env: Record<string, string>;
+  files: { path: string; content: string }[];
+  setupScript: string;
+  from?: string;
+  idempotencyKey: string;
+}): Promise<string> {
+  const body: Record<string, unknown> = {
+    name: `studio · ${opts.name}`.slice(0, 120),
+    labels: { app: APP_LABEL, video: opts.video, by: opts.by },
+    type: opts.type,
+    ttlSeconds: 8 * 3600,
+    env: opts.env,
+    files: [{ path: "/home/user/studio/job.json", content: JSON.stringify(opts.job, null, 2) }, ...opts.files],
+    setupScript: opts.setupScript,
+  };
+  if (opts.from) body.from = opts.from;
+  const r = await boat("/sandboxes", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "Idempotency-Key": opts.idempotencyKey },
+  });
+  const id = r.sandbox?.id;
+  if (!id) throw new HttpError(502, "The build machine did not start.");
+  return id as string;
+}
+
+export async function stopRun(id: string): Promise<void> {
+  await boat(`/sandboxes/${id}/stop`, { method: "POST", body: "{}", okStatuses: [409] });
+}
+
+export async function wakeRun(id: string): Promise<void> {
+  await boat(`/sandboxes/${id}/resume`, { method: "POST", body: "{}", okStatuses: [409] });
+  // A woken machine is only for watching and downloading: two hours, then it sleeps again.
+  await setLife(id, 2 * 3600).catch(() => {});
+}
+
+// Set how long from now the machine stays on before Boat puts it to sleep (its files are kept).
+export async function setLife(id: string, seconds: number): Promise<void> {
+  await boat(`/sandboxes/${id}`, { method: "PATCH", body: JSON.stringify({ ttlSeconds: seconds }), okStatuses: [409] });
+}
+
+export async function deleteRun(id: string): Promise<void> {
+  await boat(`/sandboxes/${id}`, { method: "DELETE" });
+}
+
+export function runCommand(): string {
+  return process.env.BOAT_RUN_COMMAND || "bash /home/user/tito-project/studio/runner/start.sh /home/user/studio/job.json";
+}
+
+// Start the runner again on the same machine. It skips what is already finished, so this is how
+// a run that is waiting (or stopped on a problem) carries on. "changes" are merged into the
+// job's options first, for example { retry_match: true }.
+export async function continueRun(id: string, changes: Record<string, unknown>): Promise<void> {
+  const text = await readText(id, JOB_PATH);
+  if (text == null) throw new HttpError(409, "The machine is not answering. If it is asleep, wake it first.");
+  const job = JSON.parse(text);
+  job.options = { ...(job.options || {}), ...changes };
+  await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path: JOB_PATH, content: JSON.stringify(job, null, 2) }) });
+  await boat(`/sandboxes/${id}/commands`, { method: "POST", body: JSON.stringify({ command: runCommand(), detached: true }) });
+  await setLife(id, 8 * 3600).catch(() => {});
+}
+
+export async function limits(): Promise<any> {
+  return boat("/limits");
+}

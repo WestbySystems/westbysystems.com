@@ -1,0 +1,77 @@
+"use client";
+// The frame around every page: the name, the tabs, the account button, and the guest-list check.
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { SignOutButton, UserButton } from "@clerk/nextjs";
+import type { Me } from "@/lib/types";
+import { api } from "./util";
+
+export default function Shell({
+  page,
+  adminOnly,
+  children,
+}: {
+  page: "studio" | "admin";
+  adminOnly?: boolean;
+  children: (me: Me) => ReactNode;
+}) {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ me: Me | null }>("/api/me")
+      .then((r) => setMe(r.me))
+      .catch((e) => setProblem(String(e.message || e)));
+  }, []);
+
+  return (
+    <>
+      <header className="top">
+        <Link href="/" className="brand">
+          <span className="dot" /> Studio
+        </Link>
+        <nav>
+          <Link href="/" className={page === "studio" ? "on" : ""}>
+            Videos
+          </Link>
+          {me?.role === "admin" && (
+            <Link href="/admin" className={page === "admin" ? "on" : ""}>
+              Control panel
+            </Link>
+          )}
+          {me?.role === "admin" && (
+            <a href="/admin/map" target="_blank" rel="noreferrer">
+              System map
+            </a>
+          )}
+        </nav>
+        <div className="who">
+          <UserButton />
+        </div>
+      </header>
+      <main className="page">
+        {problem && <div className="card bad">{problem}</div>}
+        {me === undefined && !problem && <p className="muted">Loading…</p>}
+        {me === null && (
+          <div className="card">
+            <h2>This login is not on the guest list</h2>
+            <p className="muted">
+              Studio is private. Ask the owner to add the email address you signed in with, or sign out and use the address that was invited.
+            </p>
+            <SignOutButton>
+              <button className="btn">Sign out</button>
+            </SignOutButton>
+          </div>
+        )}
+        {me && adminOnly && me.role !== "admin" && (
+          <div className="card">
+            <h2>This page is for the project owner</h2>
+            <Link href="/" className="btn">
+              Back to your videos
+            </Link>
+          </div>
+        )}
+        {me && (!adminOnly || me.role === "admin") && children(me)}
+      </main>
+    </>
+  );
+}

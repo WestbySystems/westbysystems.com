@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunDetail, Step } from "@/lib/types";
 import MatchNeeded from "./MatchNeeded";
-import { ago, api, between, clock, size, span } from "./util";
+import { ago, api, between, clock, size, span, nice, tidy } from "./util";
 
 const MARK: Record<Step["state"], string> = { todo: "", running: "", done: "✓", skipped: "–", waiting: "!", failed: "✕" };
 
@@ -129,7 +129,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
     <section className="card run">
       <div className="runhead">
         <div>
-          <h2>{st?.video?.name || run.name}</h2>
+          <h2>{nice(st?.video?.name || run.name)}</h2>
           <p className="muted">
             Started {clock(st?.started_at || run.createdAt)} ({ago(st?.started_at || run.createdAt)})
             {run.by && run.by.length <= 14 ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : ""}
@@ -269,7 +269,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             <div className="notices">
               <h3>Worth knowing</h3>
               {(st.notices || []).map((n, i) => (
-                <p key={i} className={`note ${n.level === "warn" ? "warn" : ""}`}>{n.text}</p>
+                <p key={i} className={`note ${n.level === "warn" ? "warn" : ""}`}>{tidy(n.text)}</p>
               ))}
             </div>
           )}

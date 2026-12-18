@@ -48,3 +48,20 @@ export function clock(iso?: string | null): string {
   if (!iso) return "";
   return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
+
+// A Drive folder typed all in small letters ("prx miks") reads better with capitals ("PRX Miks").
+// Names that already have a capital are left exactly as they are.
+export function nice(name?: string | null): string {
+  const s = String(name || "");
+  if (!s || s !== s.toLowerCase()) return s;
+  return s.replace(/[a-z][a-z0-9']*/g, (w) => (w === "vs" ? w : w.length <= 4 && !/[aeiouy]/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)));
+}
+
+// The runner writes "1 clip name(s) ... have"; say it properly.
+export function tidy(text: string): string {
+  return text
+    .replace(/\b1 (\w+ )?name\(s\)([^.]*?) have\b/, "1 $1name$2 has")
+    .replace(/\b1 (\w+)\(s\)/g, "1 $1")
+    .replace(/(\w+)\(s\)/g, "$1s")
+    .replace(/\bThose lines will\b/, /^1 /.test(text) ? "That line will" : "Those lines will");
+}

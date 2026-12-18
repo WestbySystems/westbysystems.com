@@ -56,6 +56,8 @@ export type RunSummary = {
   createdAt: string;
   stopsAt: string | null;
   dollars?: number | null;
+  state?: RunStatus["state"] | null; // what the run itself reports, for machines that are on
+  title?: string | null; // the video's name as the run reports it
 };
 
 export type RunDetail = RunSummary & {

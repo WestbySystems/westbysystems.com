@@ -2,7 +2,7 @@
 // "Start a new video": paste the Drive link, see what is in the folder, press Start.
 import { useState } from "react";
 import type { CheckResult, StartRequest } from "@/lib/types";
-import { api } from "./util";
+import { api, nice } from "./util";
 
 export type OwnerOptions = NonNullable<StartRequest["options"]>;
 
@@ -123,7 +123,7 @@ export default function NewRun({
       {v && (
         <div className="found">
           <h3>
-            {v.name}
+            {nice(v.name)}
             {v.mapAndTeams && <span className="muted"> · {v.mapAndTeams}</span>}
             {check!.kind === "top" && check!.videos.length > 1 && (
               <button className="linkish" onClick={() => setCheck({ ...check!, video: null })}>
@@ -131,6 +131,7 @@ export default function NewRun({
               </button>
             )}
           </h3>
+          {!known && (
           <ul className="folders">
             {v.folders.map((f) => (
               <li key={f.name} className={known ? "ok" : f.level === "error" ? "warn" : f.level}>
@@ -149,10 +150,10 @@ export default function NewRun({
               </li>
             )}
           </ul>
+          )}
           {known ? (
             <p className="note">
-              Studio knows this folder. It is in an older layout, so the list above looks empty, but Studio already knows where its
-              recordings, script and match are. You can start.
+              Studio knows this video. Its recordings, script and match are all found, so it is ready to start.
             </p>
           ) : empty ? (
             <p className="note bad">The folders are there but they are empty. Add the recordings in Drive, then check again.</p>

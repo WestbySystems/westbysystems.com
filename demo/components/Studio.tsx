@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Me, RunSummary } from "@/lib/types";
 import NewRun from "./NewRun";
 import RunView from "./RunView";
-import { ago, api } from "./util";
+import { ago, api, nice } from "./util";
 
 export function useRuns() {
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
@@ -28,9 +28,10 @@ export function useRuns() {
   return { runs, problem, refresh };
 }
 
+const STATE: Record<string, string> = { done: "Finished", failed: "Stopped on a problem", waiting: "Waiting", running: "Running" };
 const WORD: Record<RunSummary["machine"], string> = {
   starting: "Starting",
-  up: "Awake",
+  up: "Getting ready",
   stopping: "Going to sleep",
   asleep: "Asleep",
   gone: "Gone",
@@ -43,10 +44,10 @@ export function RunList({ runs, open, onOpen, admin }: { runs: RunSummary[]; ope
       {runs.map((r) => (
         <li key={r.id}>
           <button className={`runrow ${open === r.id ? "on" : ""}`} onClick={() => onOpen(r.id)}>
-            <span className={`led ${r.machine}`} />
-            <span className="rname">{r.name}</span>
+            <span className={`led ${r.machine} ${r.machine === "up" && r.state ? r.state : ""}`} />
+            <span className="rname">{nice(r.title || r.name)}</span>
             <span className="muted">{ago(r.createdAt)}</span>
-            <span className="muted">{WORD[r.machine]}</span>
+            <span className="muted">{(r.machine === "up" && r.state && STATE[r.state]) || WORD[r.machine]}</span>
             {admin && <span className="muted">{r.dollars != null ? `$${r.dollars.toFixed(2)}` : ""}</span>}
           </button>
         </li>

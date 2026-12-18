@@ -1,7 +1,7 @@
 // The list of runs, and "Start the run".
 import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
-import { createRun, listRuns, runCommand } from "@/lib/boat";
+import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
 import { isKnownFolder } from "@/lib/known";
 import type { StartRequest } from "@/lib/types";
@@ -13,6 +13,14 @@ export const GET = route(async () => {
   const who = await requireMember();
   const runs = await listRuns(who.role === "admin");
   runs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  // For machines that are on, ask the run itself how it is doing, so the list can say Running or Finished.
+  await Promise.all(
+    runs.filter((r) => r.machine === "up").slice(0, 8).map(async (r) => {
+      const s = await readStatus(r.id).catch(() => null);
+      r.state = s?.status?.state ?? null;
+      r.title = s?.status?.video?.name ?? null;
+    }),
+  );
   return Response.json({ runs });
 });
 

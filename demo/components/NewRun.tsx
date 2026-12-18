@@ -67,7 +67,8 @@ export default function NewRun({
   }
 
   const v = check?.video;
-  const ready = Boolean(v && (pretend || (!check!.problems.length && script.trim() && match.trim())));
+  const anyway = Boolean(ownerOptions?.startAnyway);
+  const ready = Boolean(v && (pretend || anyway || (!check!.problems.length && script.trim() && match.trim())));
 
   return (
     <section className="card">
@@ -162,6 +163,8 @@ export default function NewRun({
             <span className="muted">
               {pretend
                 ? "Rehearsal mode: this plays a two-minute practice run and builds nothing."
+                : anyway && (check!.problems.length || !script.trim() || !match.trim())
+                ? "Owner override is on: this starts even though the folder check found problems."
                 : ready
                 ? "A full run takes about an hour. You can close this page; it keeps going."
                 : check!.problems.length

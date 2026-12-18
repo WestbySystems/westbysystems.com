@@ -122,5 +122,7 @@ export type StartRequest = {
     onlySteps?: string[] | null;
     redoSteps?: string[] | null;
     machineType?: string;
+    videoId?: string | null; // owner only: the name the run's files are kept under
+    startAnyway?: boolean; // owner only: start even though the folder check found problems
   };
 };

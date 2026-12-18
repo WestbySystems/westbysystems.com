@@ -40,15 +40,24 @@ export const POST = route(async (req: Request) => {
   // Rehearsal: the runner plays every step with real progress reports but builds nothing, so any
   // folder will do. It is a switch in the site settings, for testing the page.
   const fake = process.env.STUDIO_REHEARSAL === "1";
-  if (check.problems.length && !fake) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
+  const admin = who.role === "admin";
+  const o = (admin && body.options) || {};
+  // The owner may start a folder in an older layout: the runner sorts those out itself.
+  const force = admin && o.startAnyway === true;
+  if (check.problems.length && !fake && !force) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
 
   const scriptUrl = url(body.scriptUrl, /(^|\.)xmind\.(ai|com|app|net)$/) || check.video.scriptUrl;
   const matchUrl = url(body.matchUrl, /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/) || check.video.matchUrl;
-  if (!scriptUrl && !fake) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
-  if (!matchUrl && !fake) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
+  if (!scriptUrl && !fake && !force) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
+  if (!matchUrl && !fake && !force) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
 
-  const admin = who.role === "admin";
-  const o = (admin && body.options) || {};
+  let videoId: string | null = null;
+  if (typeof o.videoId === "string" && o.videoId.trim()) {
+    videoId = o.videoId.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(videoId)) throw new HttpError(400, "The video id may only use small letters, digits and dashes.");
+    // The first hand-built Miks video keeps this name; a Studio run must not write over it.
+    if (videoId === "prx-miks") throw new HttpError(400, 'The id "prx-miks" is taken by the hand-built video. Pick another, such as prx-miks-demo.');
+  }
   const types = ["small", "default", "large"];
   const type = admin && o.machineType && types.includes(o.machineType) ? o.machineType : process.env.BOAT_MACHINE_TYPE || "large";
   const steps = (v: unknown) => (Array.isArray(v) && v.length ? v.map(String).filter((s) => /^[a-z0-9_-]{1,40}$/.test(s)) : null);
@@ -58,6 +67,7 @@ export const POST = route(async (req: Request) => {
     requested_by: by,
     requested_role: who.role,
     requested_at: new Date().toISOString(),
+    ...(videoId ? { video_id: videoId } : {}),
     folder_url: `https://drive.google.com/drive/folders/${folderId}`,
     folder_id: folderId,
     top_folder_id: check.topFolderId,
@@ -81,7 +91,7 @@ export const POST = route(async (req: Request) => {
   const env: Record<string, string> = { STUDIO: "1" };
   if (process.env.ANTHROPIC_API_KEY && job.options.ai && !fake) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 
-  const slug = check.video.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "video";
+  const slug = videoId || check.video.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "video";
   // A double click on Start within the same minute must not start two machines.
   const minute = Math.floor(Date.now() / 60000);
   const idempotencyKey = createHash("sha256").update(`${who.email}|${check.video.id}|${minute}`).digest("hex");

@@ -82,6 +82,13 @@ export default function Admin({ me }: { me: Me }) {
           <label className="check">
             <input type="checkbox" checked={opt.premiere !== false} onChange={(e) => setOpt({ ...opt, premiere: e.target.checked })} /> Make the Premiere package
           </label>
+          <label className="check">
+            <input type="checkbox" checked={opt.startAnyway === true} onChange={(e) => setOpt({ ...opt, startAnyway: e.target.checked })} /> Start even if the folder check finds problems (for folders in Tito&apos;s older layout)
+          </label>
+          <label>
+            Video id (empty to name it after the folder)
+            <input value={opt.videoId || ""} onChange={(e) => setOpt({ ...opt, videoId: e.target.value.trim() || null })} placeholder="for example: prx-miks-demo" />
+          </label>
           <label>
             AI director model (empty for the default)
             <input value={opt.directorModel || ""} onChange={(e) => setOpt({ ...opt, directorModel: e.target.value.trim() || null })} placeholder="claude-opus-5-5" />

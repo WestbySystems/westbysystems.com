@@ -2,6 +2,7 @@
 // One run, live: what is happening now, what is done, what is still to come, and the results.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunDetail, Step } from "@/lib/types";
+import MatchNeeded from "./MatchNeeded";
 import { ago, api, between, clock, size, span } from "./util";
 
 const MARK: Record<Step["state"], string> = { todo: "", running: "", done: "✓", skipped: "–", waiting: "!", failed: "✕" };
@@ -206,17 +207,14 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             </div>
           )}
 
-          {state === "waiting" && (
+          {state === "waiting" && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}
+          {state === "waiting" && !admin && (
             <div className="callout">
               <p>
                 <strong>The run is waiting for the match recording.</strong> YouTube would not hand the match to the build machine this
-                time. Everything that does not need the match has carried on. {admin ? "Try again, or put the match file on the machine." : "The owner can get it moving again from the control panel; nothing made so far is lost."}
+                time. Everything that does not need the match has carried on. The owner can get it moving again from the control panel;
+                nothing made so far is lost.
               </p>
-              {admin && (
-                <button className="btn primary" disabled={busy !== null} onClick={() => carryOn(true)}>
-                  {busy === "retry" ? "Trying…" : "Try the match again"}
-                </button>
-              )}
             </div>
           )}
           {state === "failed" && admin && (

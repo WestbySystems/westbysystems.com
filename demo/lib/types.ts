@@ -96,6 +96,14 @@ export type CheckResult = {
   warnings: string[];
 };
 
+// What the runner asks for when YouTube would not give it the match (written by the runner).
+export type MatchWanted = {
+  url: string | null;
+  start_second: number | null;
+  end_second: number | null;
+  put_it_in: string | null;
+};
+
 export type StartRequest = {
   folderUrl: string;
   folderId: string;

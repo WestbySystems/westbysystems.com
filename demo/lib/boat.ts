@@ -3,7 +3,7 @@
 // label app=tito-studio; every action checks that label first.
 import "server-only";
 import { HttpError } from "./auth";
-import type { MachineState, RunStatus, RunSummary } from "./types";
+import type { MachineState, MatchWanted, RunStatus, RunSummary } from "./types";
 
 const BASE = "https://boat.dev/api/v1";
 export const APP_LABEL = "tito-studio";
@@ -178,6 +178,40 @@ export async function setLife(id: string, seconds: number): Promise<void> {
 
 export async function deleteRun(id: string): Promise<void> {
   await boat(`/sandboxes/${id}`, { method: "DELETE" });
+}
+
+export const MATCH_WANTED_PATH = "/home/user/studio/match-wanted.json";
+const MATCH_IN = "/home/user/studio/in";
+
+export async function readMatchWanted(id: string): Promise<MatchWanted | null> {
+  const text = await readText(id, MATCH_WANTED_PATH);
+  if (text == null) return null;
+  try {
+    const j = JSON.parse(text);
+    const num = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null);
+    return {
+      url: typeof j.url === "string" ? j.url : null,
+      start_second: num(j.start_second),
+      end_second: num(j.end_second),
+      put_it_in: typeof j.put_it_in === "string" ? j.put_it_in : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// A one-hour link the owner's browser can send a match file to. It only ever points inside the
+// runner's "in" folder on that run's machine.
+export async function matchUploadLink(id: string, fileName: string): Promise<{ url: string; method: string }> {
+  const safe = fileName.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(-120);
+  if (!/\.(mp4|mkv|webm|mov)$/i.test(safe)) throw new HttpError(400, "The match file must be a video file (mp4, mkv, webm or mov).");
+  const r = await boat(`/sandboxes/${id}/files/upload-url`, {
+    method: "POST",
+    body: JSON.stringify({ path: `${MATCH_IN}/${safe}`, ttlSeconds: 3600 }),
+    okStatuses: [400, 404, 409],
+  });
+  if (r.status !== 200 || typeof r.url !== "string") throw new HttpError(409, "The machine is not answering. If it is asleep, wake it first.");
+  return { url: r.url, method: typeof r.method === "string" ? r.method : "PUT" };
 }
 
 export function runCommand(): string {

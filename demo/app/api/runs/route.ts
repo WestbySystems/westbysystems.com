@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
 import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
-import { isKnownFolder } from "@/lib/known";
+import { imageForFolder, isKnownFolder } from "@/lib/known";
 import type { StartRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -115,17 +115,22 @@ export const POST = route(async (req: Request) => {
   // A double click on Start within the same minute must not start two machines.
   const minute = Math.floor(Date.now() / 60000);
   const idempotencyKey = createHash("sha256").update(`${who.email}|${check.video.id}|${minute}`).digest("hex");
-  const id = await createRun({
-    name: check.video.name,
-    video: slug,
-    by,
-    type: fake ? "default" : type,
-    job,
-    env,
-    files: [],
-    setupScript: runCommand(),
-    from: process.env.BOAT_SNAPSHOT || "tito-studio",
-    idempotencyKey,
-  });
+  const base = process.env.BOAT_SNAPSHOT || "tito-studio";
+  const warm = fake ? null : imageForFolder(folderId, check.video.id);
+  const make = (from: string, key = idempotencyKey) =>
+    createRun({
+      name: check.video!.name,
+      video: slug,
+      by,
+      type: fake ? "default" : type,
+      job,
+      env,
+      files: [],
+      setupScript: runCommand(),
+      from,
+      idempotencyKey: key,
+    });
+  // A folder with its own ready-filled image starts from that; if that image cannot be used, fall back to the plain one.
+  const id = warm ? await make(warm).catch(() => make(base, `${idempotencyKey}-plain`)) : await make(base);
   return Response.json({ id });
 });

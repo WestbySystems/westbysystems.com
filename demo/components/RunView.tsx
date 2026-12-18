@@ -200,7 +200,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
               <i style={{ width: `${finished ? 100 : pct}%` }} />
             </div>
             <div className="nowrow">
-              <p className="headline">{st.headline || (finished ? "Finished" : "Working")}</p>
+              <p className="headline">{finished && !out?.draft && !out?.premiere_zip ? "Finished. The chosen steps are done." : st.headline || (finished ? "Finished" : "Working")}</p>
               <p className={`pct ${finished ? "good" : ""}`}>{finished ? "100%" : `${pct}%`}</p>
             </div>
             <p className="muted">

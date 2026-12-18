@@ -5,7 +5,7 @@
 //   to the plain one, if it cannot be used).
 // HAND_OUT: the steps the run may hand to helper machines (job.json options.hand_out). The runner
 //   ignores names it does not know.
-export const FLEET_IMAGE: string | null = "tito-studio-minimap"; // null turns several machines off
+export const FLEET_IMAGE: string | null = "tito-studio-next"; // null turns several machines off
 // The last image that passed a full rehearsal: used when FLEET_IMAGE cannot be started from.
 export const FLEET_FALLBACK: string | null = "tito-studio-next";
 export const HAND_OUT: string[] = ["listen", "rounds", "render"];

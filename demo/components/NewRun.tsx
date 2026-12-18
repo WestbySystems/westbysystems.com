@@ -72,7 +72,8 @@ export default function NewRun({
   const known = Boolean(check?.known);
   const oldLayout = Boolean(v && v.folders.some((f) => f.level === "error"));
   const empty = Boolean(v && v.folders.some((f) => f.found) && v.folders.every((f) => !f.count));
-  const ready = Boolean(v && (pretend || anyway || known || (!oldLayout && !empty && script.trim() && match.trim())));
+  const nothing = Boolean(v && !v.folders.some((f) => f.count));
+  const ready = Boolean(v && (pretend || anyway || known || (!empty && !nothing && script.trim() && match.trim())));
 
   return (
     <section className="card">
@@ -155,13 +156,13 @@ export default function NewRun({
             <p className="note">
               Studio knows this video. Its recordings, script and match are all found, so it is ready to start.
             </p>
-          ) : empty ? (
+          ) : empty || nothing ? (
             <p className="note bad">The folders are there but they are empty. Add the recordings in Drive, then check again.</p>
           ) : (
             oldLayout && (
-              <p className="note bad">
-                This folder is not in the standard layout yet, so Studio cannot read it. Put the recordings in the folders marked ! above
-                (Voiceover and Clips are needed), then check again.
+              <p className="note warn">
+                This folder is not in the standard layout. That is fine: Studio sorts the files out itself when the run starts. If a
+                recording you expected is missing from the list above, add it in Drive and check again.
               </p>
             )
           )}
@@ -193,8 +194,8 @@ export default function NewRun({
                 ? "Owner override is on: this starts even without the links."
                 : ready
                 ? "A full run usually takes 1.5 to 2.5 hours. You can close this page; it keeps going."
-                : empty || oldLayout
-                  ? "Fix the folders marked ! in Drive, then check again."
+                : empty || nothing
+                  ? "Add the recordings in Drive, then check again."
                   : "Add the script and match links to start."}
             </span>
           </div>

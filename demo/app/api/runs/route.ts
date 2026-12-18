@@ -62,14 +62,15 @@ export const POST = route(async (req: Request) => {
   const o = (admin && body.options) || {};
   // The owner may start anyway (for trying things out).
   const force = admin && o.startAnyway === true;
-  // Refuse what the runner cannot handle, before a machine is started: a folder that is not in the
-  // standard layout (unless it is one the runner has a hand-made mapping for), or one whose folders are empty.
+  // Refuse what the runner cannot handle, before a machine is started: a folder with no recordings in it.
   const known = isKnownFolder(folderId, check.video.id);
   const folders = check.video.folders || [];
   const empty = folders.some((f) => f.found) && folders.every((f) => !f.count);
-  if (!fake && !force && !known) {
-    if (empty) throw new HttpError(400, "The folders are there but they are empty. Add the recordings in Drive, then check again.");
-    if (check.problems.length) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
+  // A folder in one of Tito's older layouts is fine: the runner sets those up itself. Only a folder
+  // with nothing in it is refused.
+  const nothing = !folders.some((f) => f.count);
+  if (!fake && !force && !known && (empty || nothing)) {
+    throw new HttpError(400, "The folders are there but they are empty. Add the recordings in Drive, then check again.");
   }
 
   // Links read from the Drive "Video list" sheet get exactly the same check as links typed on the page.

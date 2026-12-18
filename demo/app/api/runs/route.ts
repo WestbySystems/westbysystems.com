@@ -125,7 +125,7 @@ export const POST = route(async (req: Request) => {
 
   const env: Record<string, string> = { STUDIO: "1" };
   if (process.env.ANTHROPIC_API_KEY && job.options.ai && !fake) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-  // The meme step looks its pictures up on GIPHY. Without the key that step is simply skipped by the runner.
+  // The meme step looks its pictures up on GIPHY (key set on Vercel 18 December). Without the key the runner skips that step.
   if (process.env.GIPHY_API_KEY && !fake) env.GIPHY_API_KEY = process.env.GIPHY_API_KEY;
 
   const slug = videoId || check.video.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "video";

@@ -126,6 +126,7 @@ export type StartRequest = {
     redoSteps?: string[] | null;
     machineType?: string;
     videoId?: string | null; // owner only: the name the run's files are kept under
+    handOut?: boolean; // owner only: false keeps the whole run on one machine
     startAnyway?: boolean; // owner only: start even though the folder check found problems
   };
 };

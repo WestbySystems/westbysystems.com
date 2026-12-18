@@ -89,6 +89,7 @@ export default function Admin({ me }: { me: Me }) {
           Options for the next run
           <span className="muted">
             {opt.ai !== false ? "AI on" : "AI off"} · {opt.premiere !== false ? "Premiere on" : "Premiere off"} · {opt.previewHeight}p · {opt.machineType} machine
+            {opt.handOut === false ? " · one machine" : ""}
             {opt.startAnyway ? " · start anyway" : ""}
           </span>
         </summary>
@@ -99,6 +100,9 @@ export default function Admin({ me }: { me: Me }) {
           </label>
           <label className="check">
             <input type="checkbox" checked={opt.premiere !== false} onChange={(e) => setOpt({ ...opt, premiere: e.target.checked })} /> Make the Premiere package
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={opt.handOut !== false} onChange={(e) => setOpt({ ...opt, handOut: e.target.checked })} /> Use several machines when that is faster
           </label>
           <label className="check">
             <input type="checkbox" checked={opt.startAnyway === true} onChange={(e) => setOpt({ ...opt, startAnyway: e.target.checked })} /> Start even if the folder check finds problems or the links are missing

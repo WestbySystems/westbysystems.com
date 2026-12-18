@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
 import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
+import { FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
 import { imageForFolder, isKnownFolder } from "@/lib/known";
 import type { StartRequest } from "@/lib/types";
 
@@ -104,6 +105,8 @@ export const POST = route(async (req: Request) => {
       premiere: o.premiere ?? true,
       only_steps: steps(o.onlySteps),
       redo_steps: steps(o.redoSteps),
+      // Several machines: on for every run once the fleet image is in use; only the owner can turn it off.
+      hand_out: FLEET_IMAGE && !fake && o.handOut !== false ? HAND_OUT : null,
       ...(fake ? { rehearsal: true, rehearsal_seconds: 8 } : {}),
     },
   };
@@ -130,7 +133,18 @@ export const POST = route(async (req: Request) => {
       from,
       idempotencyKey: key,
     });
-  // A folder with its own ready-filled image starts from that; if that image cannot be used, fall back to the plain one.
-  const id = warm ? await make(warm).catch(() => make(base, `${idempotencyKey}-plain`)) : await make(base);
+  // Try the images in order: the fleet image, then the folder's own ready-filled image, then the plain one.
+  const images = [...new Set([fake ? null : FLEET_IMAGE, warm, base].filter((x): x is string => Boolean(x)))];
+  let id = "";
+  let last: unknown = null;
+  for (const [n, image] of images.entries()) {
+    try {
+      id = await make(image, n ? `${idempotencyKey}-${n}` : idempotencyKey);
+      break;
+    } catch (e) {
+      last = e;
+    }
+  }
+  if (!id) throw last;
   return Response.json({ id });
 });

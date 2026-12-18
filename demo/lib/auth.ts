@@ -20,7 +20,9 @@ export async function me(): Promise<Me | null> {
     .map((e) => e.emailAddress.toLowerCase());
   const admins = list("STUDIO_ADMIN_EMAILS");
   const members = list("STUDIO_MEMBER_EMAILS");
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || emails[0] || "";
+  // No name on the login yet: use the part of the email before the @ ("kai@…" becomes "Kai").
+  const local = (emails[0] || "").split("@")[0].replace(/[^a-z]+.*$/i, "");
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || (local ? local[0].toUpperCase() + local.slice(1) : emails[0] || "");
   const adminEmail = emails.find((e) => admins.includes(e));
   if (adminEmail) return { email: adminEmail, name, role: "admin" };
   const memberEmail = emails.find((e) => members.includes(e));

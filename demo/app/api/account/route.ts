@@ -1,4 +1,5 @@
 // Boat plan and money, for the owner only.
+import { FLEET_IMAGE } from "@/lib/fleet";
 import { requireAdmin, route } from "@/lib/auth";
 import { limits } from "@/lib/boat";
 
@@ -16,7 +17,7 @@ export const GET = route(async () => {
       walletDollars: l.wallet?.balanceDollars ?? null,
       planDollars: l.sandboxPlanDollars ?? null,
       settings: {
-        snapshot: process.env.BOAT_SNAPSHOT || "tito-studio",
+        snapshot: FLEET_IMAGE || process.env.BOAT_SNAPSHOT || "tito-studio",
         machineType: process.env.BOAT_MACHINE_TYPE || "large",
         aiKey: Boolean(process.env.ANTHROPIC_API_KEY),
         giphyKey: Boolean(process.env.GIPHY_API_KEY),

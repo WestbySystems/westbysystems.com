@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
 import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
-import { FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
+import { FLEET_FALLBACK, FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
 import { imageForFolder, isKnownFolder } from "@/lib/known";
 import { byLabel } from "@/lib/names";
 import type { StartRequest } from "@/lib/types";
@@ -148,7 +148,7 @@ export const POST = route(async (req: Request) => {
       idempotencyKey: key,
     });
   // Try the images in order: the fleet image, then the folder's own ready-filled image, then the plain one.
-  const images = [...new Set([fake ? null : FLEET_IMAGE, warm, base].filter((x): x is string => Boolean(x)))];
+  const images = [...new Set([fake ? null : FLEET_IMAGE, fake ? null : FLEET_FALLBACK, warm, base].filter((x): x is string => Boolean(x)))];
   let id = "";
   let last: unknown = null;
   for (const [n, image] of images.entries()) {

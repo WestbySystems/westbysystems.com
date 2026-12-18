@@ -204,7 +204,7 @@ export async function readMatchWanted(id: string): Promise<MatchWanted | null> {
 // runner's "in" folder on that run's machine.
 export async function matchUploadLink(id: string, fileName: string): Promise<{ url: string; method: string }> {
   const safe = fileName.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(-120);
-  if (!/\.(mp4|mkv|webm|mov)$/i.test(safe)) throw new HttpError(400, "The match file must be a video file (mp4, mkv, webm or mov).");
+  if (!/\.(mp4|mkv|webm|mov|m4v)$/i.test(safe)) throw new HttpError(400, "The match file must be a video file (mp4, mov, mkv, webm or m4v).");
   const r = await boat(`/sandboxes/${id}/files/upload-url`, {
     method: "POST",
     body: JSON.stringify({ path: `${MATCH_IN}/${safe}`, ttlSeconds: 3600 }),

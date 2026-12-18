@@ -39,7 +39,9 @@ export default function MatchNeeded({ id, busy, onRetry }: { id: string; busy: b
         x.send(file);
       });
       setSent(1);
-      setNote("The match file is on the machine. The run picks it up by itself within a minute.");
+      // The runner only looks for the file when its start script runs, so run it again (harmless if the run is alive).
+      await api(`/api/runs/${id}/retry`, { method: "POST", body: JSON.stringify({ retryMatch: false }) });
+      setNote("The match file is on the machine and the run has been told to carry on. If the file is the wrong length, the match step will say so.");
     } catch (e: any) {
       setSent(null);
       setNote(e.message);
@@ -81,7 +83,7 @@ export default function MatchNeeded({ id, busy, onRetry }: { id: string; busy: b
           <span>Or send a match file you already have from this computer.</span>
           <label className="btn filebtn">
             {sent != null && sent < 1 ? `Sending ${Math.round(sent * 100)}%` : "Choose a file"}
-            <input type="file" accept="video/*,.mkv" hidden disabled={sent != null && sent < 1} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            <input type="file" accept="video/*,.mkv,.m4v" hidden disabled={sent != null && sent < 1} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
         </li>
       </ol>

@@ -172,9 +172,10 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             </p>
           </div>
 
-          {finished && (
+          {(finished || out?.draft) && (
             <div className="results">
               <h3>Your draft</h3>
+              {!finished && <p className="muted">The draft is ready to watch now. The run is still finishing the last steps.</p>}
               {draftSrc ? (
                 <video controls preload="metadata" src={draftSrc} onError={() => setDraftSrc(null)} />
               ) : (

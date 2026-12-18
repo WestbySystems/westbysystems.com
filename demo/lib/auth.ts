@@ -1,5 +1,5 @@
 // Who is logged in and what they may do. Clerk proves who the person is; these two lists decide
-// whether that person is let in at all (STUDIO_ADMIN_EMAILS and STUDIO_MEMBER_EMAILS on Vercel; a change there needs a redeploy). A stranger who manages to create a Clerk account still
+// whether that person is let in at all (STUDIO_ADMIN_EMAILS and STUDIO_MEMBER_EMAILS on Vercel; a change there needs a redeploy). Someone on both lists counts as an owner. A stranger who manages to create a Clerk account still
 // gets nothing, because every API route calls requireMember() or requireAdmin() first.
 import { currentUser } from "@clerk/nextjs/server";
 import { byLabel } from "./names";

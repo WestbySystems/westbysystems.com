@@ -123,9 +123,77 @@ export async function readVideoList(sheetId: string): Promise<ListRow[]> {
 const STANDARD = ["Voiceover", "Camera", "Clips", "Reshoots", "Match"] as const;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.toLowerCase();
 
-async function reportVideo(videoId: string): Promise<{ name: string; folders: FolderReport[]; extra: string[] }> {
+// Tito's older layout, the way every folder before the standard one was made: the voiceover loose at
+// the top, camera takes loose (named by the phone) or in "Green Screens", the clips in one folder per
+// part of the script ("Intro", "Round 4-0", "ROUND5-3"), re-shoots in "edit" or "fix". The runner
+// reads such a folder itself (pipeline/folder_layout.py); these patterns are the same as its own, so
+// the page counts what the run will use.
+const AUDIO = /\.(mp3|wav|m4a)$/i;
+const VIDEO = /\.(mov|mp4|mxf|mkv|webm|m4v)$/i;
+const CLIP_DIR = /^(?:\d+[ _-]*)?(?:intro|outro|round[ _-]*\d+\s*-\s*\d+|clips?)\b/i;
+const RESHOOT_DIR = /^(?:fix(?:es)?|edits?|re-?shoots?)(?:\s*\d+)?$/i;
+const CAMERA_DIR = /^(?:green\s*screens?|camera(?:\s*takes?)?|takes?)$/i;
+const CAMERA_FILE = /^(?:IMG|MVI|DSC|VID|PXL)[_-]?\d|\b(?:camera|green\s*screen|gs|take)\b/i;
+const MATCH_FILE = /\b(?:vod|match|game)\b/i;
+const NOT_FINAL = /\b(?:trial|test|old|raw|scratch)\b/i;
+const stem = (n: string) => n.replace(/\.[^.]+$/, "");
+
+// One video's own folder in the older layout: a recording loose at the top, or a clip, camera or
+// re-shoot folder named the old way. A top folder holds video folders, Stock and a sheet, never these.
+function looksLikeOldVideo(entries: Entry[]): boolean {
+  return entries.some((e) =>
+    e.kind === "folder" ? CLIP_DIR.test(e.name.trim()) || CAMERA_DIR.test(e.name.trim()) || RESHOOT_DIR.test(e.name.trim())
+      : e.kind === "file" && (AUDIO.test(e.name) || VIDEO.test(e.name)),
+  );
+}
+
+// Every file in a folder and in the folders inside it, two levels down (round folders sometimes hold a sub-folder).
+async function filesBelow(id: string, depth = 2): Promise<string[]> {
+  const { entries } = await listFolder(id);
+  const here = entries.filter((e) => e.kind === "file").map((e) => e.name);
+  if (depth <= 1) return here;
+  const deeper = await Promise.all(entries.filter((e) => e.kind === "folder" && !same(e.name, "Old")).map((e) => filesBelow(e.id, depth - 1)));
+  return here.concat(...deeper);
+}
+
+// The same five rows as the standard layout, filled from an older-layout folder.
+async function reportOldLayout(entries: Entry[]): Promise<{ folders: FolderReport[]; extra: string[] }> {
+  const files = entries.filter((e) => e.kind === "file").map((e) => e.name);
+  const subs = entries.filter((e) => e.kind === "folder" && !same(e.name, "Old"));
+  const kindOf = (n: string) => (CAMERA_DIR.test(n) ? "camera" : RESHOOT_DIR.test(n) ? "reshoots" : CLIP_DIR.test(n) ? "clips" : null);
+  const inside = await Promise.all(subs.map(async (s) => ({ kind: kindOf(s.name.trim()), name: s.name, files: kindOf(s.name.trim()) ? await filesBelow(s.id) : [] })));
+  const voice = files.filter((f) => AUDIO.test(f) && !NOT_FINAL.test(stem(f)));
+  const loose = files.filter((f) => VIDEO.test(f));
+  const camera = loose.filter((f) => CAMERA_FILE.test(stem(f))).concat(...inside.filter((d) => d.kind === "camera").map((d) => d.files.filter((f) => VIDEO.test(f))));
+  const match = loose.filter((f) => !CAMERA_FILE.test(stem(f)) && MATCH_FILE.test(stem(f)));
+  const clips = loose.filter((f) => !CAMERA_FILE.test(stem(f)) && !MATCH_FILE.test(stem(f))).concat(...inside.filter((d) => d.kind === "clips").map((d) => d.files));
+  const reshoots = ([] as string[]).concat(...inside.filter((d) => d.kind === "reshoots").map((d) => d.files));
+  const row = (name: string, list: string[], where: string, need: boolean): FolderReport => ({
+    name,
+    found: list.length > 0,
+    count: list.length,
+    examples: list.slice(0, 4),
+    note: list.length ? `Older layout: ${where}.` : need ? `Nothing found for "${name}" (in the older layout: ${where}).` : null,
+    level: list.length || !need ? "ok" : "error",
+  });
+  return {
+    folders: [
+      row("Voiceover", voice, "sound files loose in the video's folder", true),
+      row("Camera", camera, "camera files loose in the folder, or a Green Screens folder", false),
+      row("Clips", clips, "the Intro and Round folders", true),
+      row("Reshoots", reshoots, "folders called edit or fix", false),
+      row("Match", match, "a Game Vod or Match file", false),
+    ],
+    extra: inside.filter((d) => !d.kind).map((d) => d.name),
+  };
+}
+
+async function reportVideo(videoId: string): Promise<{ name: string; folders: FolderReport[]; extra: string[]; old?: boolean }> {
   const { title, entries } = await listFolder(videoId);
   const subs = entries.filter((e) => e.kind === "folder");
+  if (!subs.some((s) => STANDARD.some((n) => same(s.name, n))) && looksLikeOldVideo(entries)) {
+    return { name: title, old: true, ...(await reportOldLayout(entries)) };
+  }
   const folders = await Promise.all(
     STANDARD.map(async (name): Promise<FolderReport> => {
       const sub = subs.find((s) => same(s.name, name));
@@ -160,13 +228,14 @@ async function reportVideo(videoId: string): Promise<{ name: string; folders: Fo
     }),
   );
   const extra = subs.filter((s) => !STANDARD.some((n) => same(s.name, n)) && !same(s.name, "Old")).map((s) => s.name);
-  return { name: title, folders, extra };
+  return { name: title, folders, extra, old: false };
 }
 
 export async function checkFolder(folderId: string, pickedVideoId?: string | null): Promise<CheckResult> {
   const root = await listFolder(folderId);
   const subs = root.entries.filter((e) => e.kind === "folder");
-  const isVideo = subs.some((s) => same(s.name, "Voiceover") || same(s.name, "Clips") || same(s.name, "Camera"));
+  const isVideo =
+    subs.some((s) => same(s.name, "Voiceover") || same(s.name, "Clips") || same(s.name, "Camera")) || looksLikeOldVideo(root.entries);
   const result: CheckResult = {
     kind: isVideo ? "video" : "top",
     folderId,
@@ -222,6 +291,11 @@ export async function checkFolder(folderId: string, pickedVideoId?: string | nul
   for (const f of report.folders) {
     if (f.level === "error" && f.note) result.problems.push(`${f.name}: ${f.note}`);
     if (f.level === "warn" && f.note) result.warnings.push(`${f.name}: ${f.note}`);
+  }
+  if (report.old) {
+    result.warnings.push(
+      "This folder is in the older layout (recordings loose at the top, clips in Intro and Round folders). That is fine: the run sorts it out itself, as counted above.",
+    );
   }
   if (report.extra.length) {
     result.warnings.push(

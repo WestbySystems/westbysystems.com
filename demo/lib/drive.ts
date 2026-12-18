@@ -93,9 +93,34 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+// The first web address in a cell: a cell may hold a label or a note around the link ("Script: https://...").
 function link(v: string | undefined): string | null {
-  const s = (v || "").trim();
-  return /^https?:\/\/\S+$/.test(s) ? s : null;
+  const m = (v || "").match(/https?:\/\/[^\s"'<>]+/);
+  return m ? m[0] : null;
+}
+
+// A folder name without its "2026-12 " month and with only letters and digits: "2026-12 TenZ Omen" = "tenzomen".
+const bare = (s: string) => s.trim().replace(/^\d{4}-\d{2}\s+/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The Video list row for a video folder: the same name; else the same name without the month (or with
+// a one-letter slip, such as "TenZ Omena" for "TenZ Omen"); else, when the sheet has links for only
+// one video, that one if the sheet is in the video's own folder (it can only be about that video).
+function rowFor(rows: ListRow[], name: string, ownFolder: boolean): ListRow | null {
+  const withLinks = rows.filter((r) => r.script || r.match);
+  const want = bare(name);
+  // at most one letter added, left out or changed, in names of five letters or more
+  const close = (a: string, b: string) => {
+    if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+  };
+  return (
+    rows.find((r) => same(r.folder, name)) ||
+    withLinks.find((r) => bare(r.folder) === want) ||
+    withLinks.find((r) => close(bare(r.folder), want)) ||
+    (ownFolder && withLinks.length === 1 ? withLinks[0] : null)
+  );
 }
 
 export async function readVideoList(sheetId: string): Promise<ListRow[]> {
@@ -107,14 +132,31 @@ export async function readVideoList(sheetId: string): Promise<ListRow[]> {
     if (!rows.length) return [];
     const head = rows[0].map((h) => h.toLowerCase());
     const col = (word: string) => head.findIndex((h) => h.includes(word));
-    const [cf, cs, cm, cmt, cst] = [col("folder"), col("script"), col("match"), col("map"), col("status")];
-    return rows.slice(1).map((r) => ({
-      folder: (r[cf] || "").trim(),
-      script: link(r[cs]),
-      match: link(r[cm]),
-      mapTeams: (r[cmt] || "").trim() || null,
-      status: (r[cst] || "").trim() || null,
-    }));
+    const pick = (...words: string[]) => words.map(col).find((i) => i >= 0) ?? -1;
+    const [cf, cs, cm, cmt, cst] = [pick("folder", "video", "name"), pick("script", "xmind"), pick("match", "vod", "youtube"), pick("map", "teams"), pick("status")];
+    // A link is known by where it goes, whatever column it was put in: XMind is the script, YouTube or Twitch the match.
+    const host = (u: string) => {
+      try {
+        return new URL(u).hostname;
+      } catch {
+        return "";
+      }
+    };
+    const isScript = (u: string | null) => Boolean(u && /(^|\.)xmind\.(ai|com|app|net)$/.test(host(u)));
+    const isMatch = (u: string | null) => Boolean(u && /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/.test(host(u)));
+    return rows.slice(1).map((r) => {
+      const all = r.map((c) => link(c)).filter((u): u is string => Boolean(u));
+      const s = link(r[cs]);
+      const m = link(r[cm]);
+      return {
+        folder: (r[cf] || "").trim(),
+        // a link Studio cannot read (a Google Doc as the script, say) is left out: the box on the page stays empty to paste into
+        script: isScript(s) ? s : all.find(isScript) || null,
+        match: isMatch(m) ? m : all.find(isMatch) || null,
+        mapTeams: (r[cmt] || "").trim() || null,
+        status: (r[cst] || "").trim() || null,
+      };
+    });
   } catch {
     return [];
   }
@@ -251,6 +293,9 @@ export async function checkFolder(folderId: string, pickedVideoId?: string | nul
 
   let rows: ListRow[] = [];
   let videoId: string | null = isVideo ? folderId : null;
+  // A video's own folder may hold its own Video list sheet (with its script and match links).
+  const ownSheet = isVideo ? root.entries.find((e) => e.kind === "sheet" && /video|list|link/i.test(e.name)) || root.entries.find((e) => e.kind === "sheet") : null;
+  if (ownSheet) rows = await readVideoList(ownSheet.id);
   if (!isVideo) {
     const stock = subs.find((s) => same(s.name, "Stock"));
     const sheet = root.entries.find((e) => e.kind === "sheet" && /video list/i.test(e.name)) || root.entries.find((e) => e.kind === "sheet");
@@ -278,7 +323,7 @@ export async function checkFolder(folderId: string, pickedVideoId?: string | nul
 
   const report = await reportVideo(videoId);
   const name = isVideo ? root.title : result.videos.find((v) => v.id === videoId)?.name || report.name;
-  const row = rows.find((r) => same(r.folder, name)) || null;
+  const row = rowFor(rows, name, isVideo);
   result.video = {
     id: videoId,
     name,
@@ -302,6 +347,11 @@ export async function checkFolder(folderId: string, pickedVideoId?: string | nul
       `Extra folder${report.extra.length > 1 ? "s" : ""} that will not be used: ${report.extra.slice(0, 5).join(", ")}. Put spare files in "Old".`,
     );
   }
-  if (isVideo) result.warnings.push("This link is one video's folder, so the shared Stock folder and the Video list are out of reach. Paste the top folder's link to include them.");
+  if (isVideo)
+    result.warnings.push(
+      ownSheet
+        ? "This link is one video's folder, so the shared Stock folder is out of reach (the links come from the sheet in this folder). Paste the top folder's link to include Stock."
+        : "This link is one video's folder, so the shared Stock folder and the Video list are out of reach. Paste the top folder's link to include them.",
+    );
   return result;
 }

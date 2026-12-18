@@ -73,6 +73,19 @@ export const POST = route(async (req: Request) => {
     throw new HttpError(400, "The folders are there but they are empty. Add the recordings in Drive, then check again.");
   }
 
+  // The two links pasted into each other's boxes: put them back where they belong.
+  const hostOf = (v: unknown) => {
+    try {
+      return new URL(String(v || "").trim()).hostname;
+    } catch {
+      return "";
+    }
+  };
+  if (MATCH_HOSTS.test(hostOf(body.scriptUrl)) && (!body.matchUrl || SCRIPT_HOSTS.test(hostOf(body.matchUrl)))) {
+    [body.scriptUrl, body.matchUrl] = [body.matchUrl, body.scriptUrl];
+  } else if (SCRIPT_HOSTS.test(hostOf(body.matchUrl)) && !body.scriptUrl) {
+    [body.scriptUrl, body.matchUrl] = [body.matchUrl, null];
+  }
   // Links read from the Drive "Video list" sheet get exactly the same check as links typed on the page.
   const scriptUrl = url(body.scriptUrl, SCRIPT_HOSTS) || url(check.video.scriptUrl, SCRIPT_HOSTS);
   const matchUrl = url(body.matchUrl, MATCH_HOSTS) || url(check.video.matchUrl, MATCH_HOSTS);

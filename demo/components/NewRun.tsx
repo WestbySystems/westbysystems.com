@@ -168,14 +168,18 @@ export default function NewRun({
             <p key={w} className="note warn">{w}</p>
           ))}
 
-          <label>
-            Script link {known && <span className="hint">already known, leave empty</span>} <span className="hint">the XMind share link for this video</span>
-            <input type="url" value={script} onChange={(e) => setScript(e.target.value)} placeholder="https://app.xmind.com/share/…" />
-          </label>
-          <label>
-            Match link <span className="hint">the full match on YouTube</span>
-            <input type="url" value={match} onChange={(e) => setMatch(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
-          </label>
+          {!known && (
+            <>
+              <label>
+                Script link <span className="hint">the XMind share link for this video</span>
+                <input type="url" value={script} onChange={(e) => setScript(e.target.value)} placeholder="https://app.xmind.com/share/…" />
+              </label>
+              <label>
+                Match link <span className="hint">the full match on YouTube</span>
+                <input type="url" value={match} onChange={(e) => setMatch(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
+              </label>
+            </>
+          )}
 
           <div className="startbar">
             <button className="btn primary" disabled={!ready || busy !== null} onClick={start}>

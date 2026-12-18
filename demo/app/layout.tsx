@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <ClerkProvider>
+    // The sign-in box otherwise shows Clerk's "Development mode" notice. This only hides the notice.
+    <ClerkProvider appearance={{ options: { unsafe_disableDevelopmentModeWarnings: true } }}>
       <html lang="en">
         <body>{children}</body>
       </html>

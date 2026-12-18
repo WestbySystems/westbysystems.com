@@ -27,6 +27,7 @@ export default function Admin({ me }: { me: Me }) {
   const [opt, setOpt] = useState<OwnerOptions>({ ai: true, premiere: true, previewHeight: 720, machineType: "large", directorModel: null, onlySteps: null });
   const [only, setOnly] = useState("");
   const [redo, setRedo] = useState("");
+  const [mapNote, setMapNote] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ account: Account }>("/api/account")
@@ -36,6 +37,17 @@ export default function Admin({ me }: { me: Me }) {
       })
       .catch((e) => setAccountProblem(e.message));
   }, []);
+
+  async function uploadMap(file: File) {
+    setMapNote("sending");
+    try {
+      const res = await fetch("/admin/map", { method: "POST", headers: { "Content-Type": "text/html; charset=utf-8" }, body: await file.text() });
+      const j = await res.json().catch(() => ({}));
+      setMapNote(res.ok ? "The new system map is in place." : j.error || "The upload did not work. Try again.");
+    } catch {
+      setMapNote("The upload did not work. Try again.");
+    }
+  }
 
   const on = (runs || []).filter((r) => r.machine === "up" || r.machine === "starting").length;
   const spent = (runs || []).reduce((a, r) => a + (r.dollars || 0), 0);
@@ -70,6 +82,19 @@ export default function Admin({ me }: { me: Me }) {
             </li>
           </ul>
         )}
+      </section>
+
+      <section className="card">
+        <h2>System map</h2>
+        <p className="muted">
+          The map of how every part of the pipeline fits together. It is kept in a private store and only shown to owners.{" "}
+          <a className="ext" href="/admin/map" target="_blank" rel="noreferrer">Open the system map</a>
+        </p>
+        <label className="btn filebtn">
+          {mapNote === "sending" ? "Uploading…" : "Upload a new copy (system-map.html)"}
+          <input type="file" accept=".html,text/html" hidden disabled={mapNote === "sending"} onChange={(e) => e.target.files?.[0] && uploadMap(e.target.files[0])} />
+        </label>
+        {mapNote && mapNote !== "sending" && <p className="note">{mapNote}</p>}
       </section>
 
       <section className="card">

@@ -177,7 +177,8 @@ export async function setLife(id: string, seconds: number): Promise<void> {
 }
 
 export async function deleteRun(id: string): Promise<void> {
-  await boat(`/sandboxes/${id}`, { method: "DELETE" });
+  // Boat only deletes when this header repeats the machine's id (the header keeps Boat's old brand name).
+  await boat(`/sandboxes/${id}`, { method: "DELETE", headers: { "X-Ascii-Confirm-Delete": id } });
 }
 
 export const MATCH_WANTED_PATH = "/home/user/studio/match-wanted.json";

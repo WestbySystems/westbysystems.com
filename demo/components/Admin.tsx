@@ -24,7 +24,7 @@ export default function Admin({ me }: { me: Me }) {
   const [open, setOpen] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [accountProblem, setAccountProblem] = useState<string | null>(null);
-  const [opt, setOpt] = useState<OwnerOptions>({ ai: true, premiere: true, previewHeight: 720, machineType: "large", directorModel: null, onlySteps: null });
+  const [opt, setOpt] = useState<OwnerOptions>({ ai: true, premiere: true, previewHeight: 1080, machineType: "large", directorModel: null, onlySteps: null });
   const [only, setOnly] = useState("");
   const [redo, setRedo] = useState("");
   const [mapNote, setMapNote] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export default function Admin({ me }: { me: Me }) {
     <>
       <div className="hello">
         <h1>Control panel</h1>
-        <p className="muted">Everything the Videos page can do, plus the settings, the machines and the money. Signed in as {me.email}.</p>
+        <p className="muted">Start and watch runs with owner options, and keep an eye on the machines and the money.</p>
       </div>
 
       <section className="card">
@@ -84,22 +84,15 @@ export default function Admin({ me }: { me: Me }) {
         )}
       </section>
 
-      <section className="card">
-        <h2>System map</h2>
-        <p className="muted">
-          The map of how every part of the pipeline fits together. It is kept in a private store and only shown to owners.{" "}
-          <a className="ext" href="/admin/map" target="_blank" rel="noreferrer">Open the system map</a>
-        </p>
-        <label className="btn filebtn">
-          {mapNote === "sending" ? "Uploading…" : "Upload a new copy (system-map.html)"}
-          <input type="file" accept=".html,text/html" hidden disabled={mapNote === "sending"} onChange={(e) => e.target.files?.[0] && uploadMap(e.target.files[0])} />
-        </label>
-        {mapNote && mapNote !== "sending" && <p className="note">{mapNote}</p>}
-      </section>
-
-      <section className="card">
-        <h2>Owner controls for the next run</h2>
-        <p className="muted">These apply to runs you start from this page. Runs started from the Videos page always use the defaults: AI on, Premiere package on, 720p draft, large machine.</p>
+      <details className="card fold">
+        <summary>
+          Options for the next run
+          <span className="muted">
+            {opt.ai !== false ? "AI on" : "AI off"} · {opt.premiere !== false ? "Premiere on" : "Premiere off"} · {opt.previewHeight}p · {opt.machineType} machine
+            {opt.startAnyway ? " · start anyway" : ""}
+          </span>
+        </summary>
+        <p className="muted">These apply to runs you start from this page. Runs started from the Videos page always use the best settings: AI on, Premiere package on, 1080p draft, large machine.</p>
         <div className="grid">
           <label className="check">
             <input type="checkbox" checked={opt.ai !== false} onChange={(e) => setOpt({ ...opt, ai: e.target.checked })} /> Use the paid AI steps (clip descriptions and AI director)
@@ -108,15 +101,15 @@ export default function Admin({ me }: { me: Me }) {
             <input type="checkbox" checked={opt.premiere !== false} onChange={(e) => setOpt({ ...opt, premiere: e.target.checked })} /> Make the Premiere package
           </label>
           <label className="check">
-            <input type="checkbox" checked={opt.startAnyway === true} onChange={(e) => setOpt({ ...opt, startAnyway: e.target.checked })} /> Start even if the folder check finds problems (for folders in Tito&apos;s older layout)
+            <input type="checkbox" checked={opt.startAnyway === true} onChange={(e) => setOpt({ ...opt, startAnyway: e.target.checked })} /> Start even if the folder check finds problems or the links are missing
           </label>
           <label>
             Video id (empty to name it after the folder)
             <input value={opt.videoId || ""} onChange={(e) => setOpt({ ...opt, videoId: e.target.value.trim() || null })} placeholder="for example: prx-miks-demo" />
           </label>
           <label>
-            AI director model (empty for the default)
-            <input value={opt.directorModel || ""} onChange={(e) => setOpt({ ...opt, directorModel: e.target.value.trim() || null })} placeholder="claude-opus-5-5" />
+            AI director model (empty for the best one)
+            <input value={opt.directorModel || ""} onChange={(e) => setOpt({ ...opt, directorModel: e.target.value.trim() || null })} placeholder="claude-fable-5-2" />
           </label>
           <label>
             Draft size
@@ -124,7 +117,7 @@ export default function Admin({ me }: { me: Me }) {
               <option value={360}>360p (fast)</option>
               <option value={540}>540p</option>
               <option value={720}>720p</option>
-              <option value={1080}>1080p (slow)</option>
+              <option value={1080}>1080p (best)</option>
             </select>
           </label>
           <label>
@@ -156,11 +149,12 @@ export default function Admin({ me }: { me: Me }) {
                 const ids = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
                 setOpt({ ...opt, onlySteps: ids.length ? ids : null });
               }}
-              placeholder={STEP_IDS}
+              placeholder="for example: build, render"
             />
           </label>
         </div>
-      </section>
+        <p className="muted small">Step names: {STEP_IDS}.</p>
+      </details>
 
       <NewRun
         pretend={me.pretend}
@@ -186,9 +180,21 @@ export default function Admin({ me }: { me: Me }) {
         {problem && <p className="note bad">{problem}</p>}
         {runs == null && !problem ? <p className="muted">Loading…</p> : runs && <RunList runs={runs} open={open} onOpen={setOpen} admin />}
         <p className="muted small">
-          A machine that is on costs money by the second and goes to sleep by itself (8 hours after starting, 2 hours after finishing). Asleep
+          A machine that is on costs money by the second and goes to sleep by itself (8 hours after starting, a day after finishing). Asleep
           costs nothing and keeps its files 14 days.
         </p>
+      </section>
+      <section className="card">
+        <h2>System map</h2>
+        <p className="muted">How every part of the pipeline fits together. Kept in a private store and only shown to owners.</p>
+        <div className="row wrap">
+          <a className="btn" href="/admin/map" target="_blank" rel="noreferrer">Open the system map</a>
+        <label className="btn subtle filebtn">
+          {mapNote === "sending" ? "Uploading…" : "Upload a new copy"}
+          <input type="file" accept=".html,text/html" hidden disabled={mapNote === "sending"} onChange={(e) => e.target.files?.[0] && uploadMap(e.target.files[0])} />
+        </label>
+        </div>
+        {mapNote && mapNote !== "sending" && <p className="note">{mapNote}</p>}
       </section>
     </>
   );

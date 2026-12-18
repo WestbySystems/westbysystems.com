@@ -30,7 +30,7 @@ export function useRuns() {
 
 const WORD: Record<RunSummary["machine"], string> = {
   starting: "Starting",
-  up: "On",
+  up: "Awake",
   stopping: "Going to sleep",
   asleep: "Asleep",
   gone: "Gone",
@@ -59,10 +59,10 @@ export default function Studio({ me }: { me: Me }) {
   const { runs, problem, refresh } = useRuns();
   const [open, setOpen] = useState<string | null>(null);
 
-  // Open the newest run that is still on, so a returning visitor lands on live progress.
+  // Open the newest run that is still on (or failing that the newest run), so a returning visitor lands on it.
   useEffect(() => {
     if (open || !runs?.length) return;
-    const live = runs.find((r) => r.machine === "up" || r.machine === "starting");
+    const live = runs.find((r) => r.machine === "up" || r.machine === "starting") || runs[0];
     if (live) setOpen(live.id);
   }, [runs, open]);
 
@@ -70,7 +70,7 @@ export default function Studio({ me }: { me: Me }) {
     <>
       <div className="hello">
         <h1>Hi {me.name.split(" ")[0] || "there"}</h1>
-        <p className="muted">Give Studio a Drive folder. It builds a rough cut and a Premiere package for your editor.</p>
+        <p className="muted">Give Studio a Drive folder. It builds a draft you can watch and a Premiere package for your editor.</p>
       </div>
       {me.pretend && (
         <p className="note warn">Rehearsal mode is on: Start plays a short practice run to test this page. Nothing is built.</p>
@@ -84,7 +84,7 @@ export default function Studio({ me }: { me: Me }) {
       />
       {open && <RunView id={open} admin={me.role === "admin"} onChanged={refresh} />}
       <section className="card">
-        <h2>Your runs</h2>
+        <h2>Runs</h2>
         {problem && <p className="note bad">{problem}</p>}
         {runs == null && !problem ? <p className="muted">Loading…</p> : runs && <RunList runs={runs} open={open} onOpen={setOpen} />}
       </section>

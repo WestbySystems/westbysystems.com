@@ -68,12 +68,21 @@ export default function NewRun({
 
   const v = check?.video;
   const anyway = Boolean(ownerOptions?.startAnyway);
-  const ready = Boolean(v && (pretend || anyway || (!check!.problems.length && script.trim() && match.trim())));
+  const rowNote = (s: string) => Boolean(v && v.folders.some((f) => s.startsWith(`${f.name}: `)));
+  const known = Boolean(check?.known);
+  const oldLayout = Boolean(v && v.folders.some((f) => f.level === "error"));
+  const empty = Boolean(v && v.folders.some((f) => f.found) && v.folders.every((f) => !f.count));
+  const ready = Boolean(v && (pretend || anyway || known || (!oldLayout && !empty && script.trim() && match.trim())));
 
   return (
     <section className="card">
       <h2>Start a new video</h2>
-      <p className="muted">Paste the link to your Google Drive folder. Nothing starts until you press Start.</p>
+      <ol className="flow" aria-label="How it works">
+        <li className={!check ? "on" : "was"}><b>1</b> Paste your Drive folder link</li>
+        <li className={check && !ready ? "on" : ready ? "was" : ""}><b>2</b> Add the script and match links</li>
+        <li className={ready ? "on" : ""}><b>3</b> Start</li>
+      </ol>
+      <p className="muted">Have three links ready: the Drive folder, the XMind script and the match on YouTube. Nothing starts until you press Start.</p>
       <form
         className="row"
         onSubmit={(e) => {
@@ -124,11 +133,11 @@ export default function NewRun({
           </h3>
           <ul className="folders">
             {v.folders.map((f) => (
-              <li key={f.name} className={f.level}>
-                <span className="mark">{f.level === "error" ? "✕" : f.level === "warn" ? "!" : f.count ? "✓" : "–"}</span>
+              <li key={f.name} className={known ? "ok" : f.level === "error" ? "warn" : f.level}>
+                <span className="mark">{known ? "–" : f.level === "error" || f.level === "warn" ? "!" : f.count ? "✓" : "–"}</span>
                 <span className="fname">{f.name}</span>
                 <span className="fcount">{f.found ? `${f.count} file${f.count === 1 ? "" : "s"}` : "no folder"}</span>
-                <span className="fnote">{f.note || f.examples.join(", ") + (f.count > f.examples.length ? ", …" : "")}</span>
+                <span className="fnote">{known && f.level === "error" ? "Studio knows where these are." : f.note || f.examples.join(", ") + (f.count > f.examples.length ? ", …" : "")}</span>
               </li>
             ))}
             {check!.stockCount != null && (
@@ -140,19 +149,31 @@ export default function NewRun({
               </li>
             )}
           </ul>
-          {check!.warnings.map((w) => (
+          {known ? (
+            <p className="note">
+              Studio knows this folder. It is in an older layout, so the list above looks empty, but Studio already knows where its
+              recordings, script and match are. You can start.
+            </p>
+          ) : empty ? (
+            <p className="note bad">The folders are there but they are empty. Add the recordings in Drive, then check again.</p>
+          ) : (
+            oldLayout && (
+              <p className="note bad">
+                This folder is not in the standard layout yet, so Studio cannot read it. Put the recordings in the folders marked ! above
+                (Voiceover and Clips are needed), then check again.
+              </p>
+            )
+          )}
+          {!known && [...check!.warnings, ...check!.problems].filter((w) => !rowNote(w)).map((w) => (
             <p key={w} className="note warn">{w}</p>
-          ))}
-          {check!.problems.map((p) => (
-            <p key={p} className="note bad">{p}</p>
           ))}
 
           <label>
-            Script link (XMind share link)
+            Script link {known && <span className="hint">already known, leave empty</span>} <span className="hint">the XMind share link for this video</span>
             <input type="url" value={script} onChange={(e) => setScript(e.target.value)} placeholder="https://app.xmind.com/share/…" />
           </label>
           <label>
-            Match link (the match on YouTube)
+            Match link <span className="hint">the full match on YouTube</span>
             <input type="url" value={match} onChange={(e) => setMatch(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
           </label>
 
@@ -163,12 +184,12 @@ export default function NewRun({
             <span className="muted">
               {pretend
                 ? "Rehearsal mode: this plays a two-minute practice run and builds nothing."
-                : anyway && (check!.problems.length || !script.trim() || !match.trim())
-                ? "Owner override is on: this starts even though the folder check found problems."
+                : anyway && (empty || !script.trim() || !match.trim())
+                ? "Owner override is on: this starts even without the links."
                 : ready
-                ? "A full run takes about an hour. You can close this page; it keeps going."
-                : check!.problems.length
-                  ? "Fix the items marked ✕ in Drive, then check again."
+                ? "A full run usually takes 1.5 to 2.5 hours. You can close this page; it keeps going."
+                : empty || oldLayout
+                  ? "Fix the folders marked ! in Drive, then check again."
                   : "Add the script and match links to start."}
             </span>
           </div>

@@ -54,6 +54,10 @@ export default function MatchNeeded({ id, busy, onRetry }: { id: string; busy: b
         <strong>The run is waiting for the match recording.</strong> YouTube would not hand it to the build machine. Everything that does not
         need the match has carried on.
       </p>
+      <p className="note">
+        The helper on the owner&apos;s Mac fetches it by itself and hands it over. A match it has not fetched before takes about 25
+        minutes, so only use the steps below if nothing has happened after half an hour.
+      </p>
       {wanted === undefined && <p className="muted">Reading what is needed…</p>}
       {wanted && (
         <p>

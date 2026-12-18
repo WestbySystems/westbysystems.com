@@ -76,6 +76,7 @@ export type FolderReport = {
 };
 
 export type CheckResult = {
+  known?: boolean; // an older-layout folder the runner already knows how to read (script and match included)
   kind: "top" | "video";
   folderId: string;
   folderName: string;

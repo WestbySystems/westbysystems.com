@@ -96,6 +96,35 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
   const finished = state === "done";
   const out = st?.outputs;
 
+  const stepList = (
+          <ol className="steps">
+            {steps.map((s) => (
+              <li key={s.id} className={s.state}>
+                <span className="mark">{s.state === "running" ? <span className="spin" /> : MARK[s.state]}</span>
+                <div className="body">
+                  <div className="line">
+                    <strong>{s.title}</strong>
+                    <span className="when">
+                      {s.state === "done" && s.started_at && s.ended_at && between(s.started_at, s.ended_at)}
+                      {s.state === "running" && s.started_at && `${between(s.started_at)} so far`}
+                      {s.state === "todo" && "to come"}
+                      {s.state === "skipped" && "skipped"}
+                      {s.state === "waiting" && "waiting"}
+                      {s.state === "failed" && "problem"}
+                    </span>
+                  </div>
+                  {s.what && <p className="what">{s.what}</p>}
+                  {s.state === "running" && s.progress != null && (
+                    <div className="bar small"><i style={{ width: `${Math.round(100 * s.progress)}%` }} /></div>
+                  )}
+                  {s.detail && s.state !== "todo" && <p className="detail">{s.detail}</p>}
+                  {s.problem && <p className="note bad">{s.problem}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+  );
+
   return (
     <section className="card run">
       <div className="runhead">
@@ -103,12 +132,14 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
           <h2>{st?.video?.name || run.name}</h2>
           <p className="muted">
             Started {clock(st?.started_at || run.createdAt)} ({ago(st?.started_at || run.createdAt)})
-            {run.by ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : ""}
+            {run.by && run.by.length <= 14 ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : ""}
           </p>
         </div>
         <span className={`pill ${finished ? "good" : state === "failed" ? "bad" : state === "waiting" ? "warn" : ""}`}>
           {run.machine === "asleep"
             ? "Asleep"
+            : run.machine === "stopping"
+              ? "Going to sleep"
             : run.machine === "gone"
               ? "Gone"
               : finished
@@ -126,11 +157,19 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
         <div className="callout">
           <p>
             <strong>This run&apos;s machine is asleep.</strong> Everything it made is kept for 14 days from when it went to sleep. Wake it to
-            watch the draft or download the Premiere package; it goes back to sleep by itself after two hours.
+            watch the draft or download the Premiere package; it goes back to sleep by itself after six hours.
           </p>
           <button className="btn primary" disabled={busy !== null} onClick={() => act("wake")}>
             {busy === "wake" ? "Waking…" : "Wake it"}
           </button>
+        </div>
+      )}
+      {run.machine === "stopping" && (
+        <div className="callout">
+          <p>
+            <strong>This run&apos;s machine is going to sleep.</strong> That takes a minute or two. Everything it made is kept for 14 days,
+            and you can wake it again from this page.
+          </p>
         </div>
       )}
       {run.machine === "gone" && <p className="note bad">This run&apos;s machine no longer exists, so its files are gone.</p>}
@@ -196,13 +235,12 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
               {out?.premiere_zip && (
                 <p className="muted">
                   The Premiere package is for your editor: unzip it, then in Premiere choose File &gt; Import and pick the .xml file inside.
-                  It is a big download, so use a good connection.
+                  It is a big download. If it stops part-way, press the button again.
                 </p>
               )}
-              {run.stopsAt && (
+              {finished && run.stopsAt && (
                 <p className="muted">
-                  The machine holding these files goes to sleep at {clock(run.stopsAt)}. After that, press &quot;Wake it&quot; here to get them
-                  again (kept 14 days).
+                  These files stay ready until {clock(run.stopsAt)}. After that, press &quot;Wake it&quot; here to get them back (kept 14 days).
                 </p>
               )}
             </div>
@@ -213,8 +251,8 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             <div className="callout">
               <p>
                 <strong>The run is waiting for the match recording.</strong> YouTube would not hand the match to the build machine this
-                time. Everything that does not need the match has carried on. The owner can get it moving again from the control panel;
-                nothing made so far is lost.
+                time, so Studio is fetching it another way. That usually sorts itself out within half an hour, and everything that
+                does not need the match has carried on meanwhile. Nothing made so far is lost.
               </p>
             </div>
           )}
@@ -236,33 +274,17 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             </div>
           )}
 
-          <h3>{finished ? "What it did" : "Step by step"}</h3>
-          <ol className="steps">
-            {steps.map((s) => (
-              <li key={s.id} className={s.state}>
-                <span className="mark">{s.state === "running" ? <span className="spin" /> : MARK[s.state]}</span>
-                <div className="body">
-                  <div className="line">
-                    <strong>{s.title}</strong>
-                    <span className="when">
-                      {s.state === "done" && s.started_at && s.ended_at && between(s.started_at, s.ended_at)}
-                      {s.state === "running" && s.started_at && `${between(s.started_at)} so far`}
-                      {s.state === "todo" && "to come"}
-                      {s.state === "skipped" && "skipped"}
-                      {s.state === "waiting" && "waiting"}
-                      {s.state === "failed" && "problem"}
-                    </span>
-                  </div>
-                  {s.what && <p className="what">{s.what}</p>}
-                  {s.state === "running" && s.progress != null && (
-                    <div className="bar small"><i style={{ width: `${Math.round(100 * s.progress)}%` }} /></div>
-                  )}
-                  {s.detail && s.state !== "todo" && <p className="detail">{s.detail}</p>}
-                  {s.problem && <p className="note bad">{s.problem}</p>}
-                </div>
-              </li>
-            ))}
-          </ol>
+          {finished ? (
+            <details className="fold">
+              <summary>What it did, step by step</summary>
+              {stepList}
+            </details>
+          ) : (
+            <>
+              <h3>Step by step</h3>
+              {stepList}
+            </>
+          )}
 
           {!finished && state !== "failed" && (
             <div className="callout quiet">
@@ -296,7 +318,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
           </button>
         )}
         {admin && (
-          <button className="btn subtle danger" disabled={busy !== null} onClick={() => act("delete")}>
+          <button className="btn subtle danger apart" disabled={busy !== null} onClick={() => act("delete")}>
             Delete this run
           </button>
         )}

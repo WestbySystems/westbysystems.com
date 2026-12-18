@@ -28,9 +28,13 @@ export const GET = route(async (_req: Request, ctx: Ctx) => {
     // them back). An idle large machine costs about $0.07 an hour.
     const finished = status?.state === "done" || status?.state === "failed";
     const KEEP = 24 * 3600;
-    if (finished && summary.stopsAt && new Date(summary.stopsAt).getTime() - Date.now() > (KEEP + 600) * 1000) {
-      await setLife(id, KEEP).catch(() => {});
-      detail.stopsAt = new Date(Date.now() + KEEP * 1000).toISOString();
+    const until = status?.finished_at ? new Date(status.finished_at).getTime() + KEEP * 1000 : 0;
+    const now = Date.now();
+    // Move the sleep time to "a day after finishing", whether that is later or earlier than what is set.
+    // Once that day has passed (a run that was woken up again), leave the machine's own timer alone.
+    if (finished && until > now + 600_000 && summary.stopsAt && Math.abs(new Date(summary.stopsAt).getTime() - until) > 600_000) {
+      await setLife(id, Math.round((until - now) / 1000)).catch(() => {});
+      detail.stopsAt = new Date(until).toISOString();
     }
     const out = status?.outputs;
     if (out && (out.draft || out.premiere_zip)) {

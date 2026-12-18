@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
 import { createRun, listRuns, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
+import { isKnownFolder } from "@/lib/known";
 import type { StartRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -45,14 +46,22 @@ export const POST = route(async (req: Request) => {
   const fake = process.env.STUDIO_REHEARSAL === "1";
   const admin = who.role === "admin";
   const o = (admin && body.options) || {};
-  // The owner may start a folder in an older layout: the runner sorts those out itself.
+  // The owner may start anyway (for trying things out).
   const force = admin && o.startAnyway === true;
-  if (check.problems.length && !fake && !force) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
+  // Refuse what the runner cannot handle, before a machine is started: a folder that is not in the
+  // standard layout (unless it is one the runner has a hand-made mapping for), or one whose folders are empty.
+  const known = isKnownFolder(folderId, check.video.id);
+  const folders = check.video.folders || [];
+  const empty = folders.some((f) => f.found) && folders.every((f) => !f.count);
+  if (!fake && !force && !known) {
+    if (empty) throw new HttpError(400, "The folders are there but they are empty. Add the recordings in Drive, then check again.");
+    if (check.problems.length) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
+  }
 
   const scriptUrl = url(body.scriptUrl, /(^|\.)xmind\.(ai|com|app|net)$/) || check.video.scriptUrl;
   const matchUrl = url(body.matchUrl, /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/) || check.video.matchUrl;
-  if (!scriptUrl && !fake && !force) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
-  if (!matchUrl && !fake && !force) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
+  if (!scriptUrl && !fake && !force && !known) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
+  if (!matchUrl && !fake && !force && !known) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
 
   let videoId: string | null = null;
   if (typeof o.videoId === "string" && o.videoId.trim()) {

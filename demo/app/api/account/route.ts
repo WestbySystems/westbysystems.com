@@ -19,6 +19,7 @@ export const GET = route(async () => {
         snapshot: process.env.BOAT_SNAPSHOT || "tito-studio",
         machineType: process.env.BOAT_MACHINE_TYPE || "large",
         aiKey: Boolean(process.env.ANTHROPIC_API_KEY),
+        giphyKey: Boolean(process.env.GIPHY_API_KEY),
         pretend: process.env.STUDIO_REHEARSAL === "1",
       },
     },

@@ -2,6 +2,7 @@
 // whether that person is let in at all. A stranger who manages to create a Clerk account still
 // gets nothing, because every API route calls requireMember() or requireAdmin() first.
 import { currentUser } from "@clerk/nextjs/server";
+import { byLabel } from "./names";
 import type { Me } from "./types";
 
 function list(name: string): string[] {
@@ -50,10 +51,32 @@ export async function requireAdmin(): Promise<Me> {
   return m;
 }
 
+// A request that changes something must come from one of this site's own pages. The login cookie
+// already keeps other websites out in a normal browser; this is the second lock on the same door.
+function sameSite(req: unknown): void {
+  if (!(req instanceof Request) || ["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  let from = "";
+  try {
+    from = origin ? new URL(origin).host : "";
+  } catch {
+    from = "";
+  }
+  if (!from || !host || from !== host) throw new HttpError(403, "That request did not come from the Studio pages.");
+}
+
+// A member may only act on runs they started; the owner may act on any.
+export function requireOwnRun(who: Me, startedBy: string): void {
+  if (who.role === "admin") return;
+  if (startedBy !== byLabel(who.name, who.role)) throw new HttpError(403, "Only the person who started this run, or the owner, can do that.");
+}
+
 // Wraps a route so a thrown HttpError becomes a tidy JSON answer and nothing internal leaks.
 export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
+      sameSite(args[0]);
       return await fn(...args);
     } catch (e) {
       if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });

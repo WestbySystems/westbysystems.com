@@ -1,6 +1,7 @@
 "use client";
 // Tito's page: start a video, and watch any run.
 import { useCallback, useEffect, useState } from "react";
+import { byLabel } from "@/lib/names";
 import type { Me, RunSummary } from "@/lib/types";
 import NewRun from "./NewRun";
 import RunView from "./RunView";
@@ -83,7 +84,7 @@ export default function Studio({ me }: { me: Me }) {
           setOpen(id);
         }}
       />
-      {open && <RunView id={open} admin={me.role === "admin"} onChanged={refresh} />}
+      {open && <RunView id={open} admin={me.role === "admin"} me={byLabel(me.name, me.role)} onChanged={refresh} />}
       <section className="card">
         <h2>Runs</h2>
         {problem && <p className="note bad">{problem}</p>}

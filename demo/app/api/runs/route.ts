@@ -5,6 +5,7 @@ import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
 import { FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
 import { imageForFolder, isKnownFolder } from "@/lib/known";
+import { byLabel } from "@/lib/names";
 import type { StartRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,10 @@ const url = (v: unknown, hosts: RegExp): string | null => {
 };
 
 // Every run asks for the best: the runner's own fallbacks (when these are left empty) are weaker.
+const SCRIPT_HOSTS = /(^|\.)xmind\.(ai|com|app|net)$/;
+const MATCH_HOSTS = /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/;
+// How many runs one person may start in 24 hours. Each run costs machine time and AI money.
+const RUNS_PER_DAY = { member: 4, admin: 12 };
 const DIRECTOR_MODEL = "claude-fable-5-2";
 
 export const POST = route(async (req: Request) => {
@@ -67,8 +72,9 @@ export const POST = route(async (req: Request) => {
     if (check.problems.length) throw new HttpError(400, `The folder is not ready: ${check.problems[0]}`);
   }
 
-  const scriptUrl = url(body.scriptUrl, /(^|\.)xmind\.(ai|com|app|net)$/) || check.video.scriptUrl;
-  const matchUrl = url(body.matchUrl, /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/) || check.video.matchUrl;
+  // Links read from the Drive "Video list" sheet get exactly the same check as links typed on the page.
+  const scriptUrl = url(body.scriptUrl, SCRIPT_HOSTS) || url(check.video.scriptUrl, SCRIPT_HOSTS);
+  const matchUrl = url(body.matchUrl, MATCH_HOSTS) || url(check.video.matchUrl, MATCH_HOSTS);
   if (!scriptUrl && !fake && !force && !known) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
   if (!matchUrl && !fake && !force && !known) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
 
@@ -82,7 +88,13 @@ export const POST = route(async (req: Request) => {
   const types = ["small", "default", "large"];
   const type = admin && o.machineType && types.includes(o.machineType) ? o.machineType : process.env.BOAT_MACHINE_TYPE || "large";
   const steps = (v: unknown) => (Array.isArray(v) && v.length ? v.map(String).filter((s) => /^[a-z0-9_-]{1,40}$/.test(s)) : null);
-  const by = (who.name.split(" ")[0] || who.role).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || who.role;
+  const by = byLabel(who.name, who.role);
+  if (!fake) {
+    const dayAgo = Date.now() - 24 * 3600 * 1000;
+    const mine = (await listRuns(false)).filter((r) => r.by === by && new Date(r.createdAt).getTime() > dayAgo).length;
+    const cap = RUNS_PER_DAY[who.role];
+    if (mine >= cap) throw new HttpError(429, `You have started ${mine} runs in the last 24 hours, which is the limit (${cap}). Ask the owner if you need more today.`);
+  }
   const job = {
     version: 1,
     requested_by: by,
@@ -113,6 +125,8 @@ export const POST = route(async (req: Request) => {
 
   const env: Record<string, string> = { STUDIO: "1" };
   if (process.env.ANTHROPIC_API_KEY && job.options.ai && !fake) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+  // The meme step looks its pictures up on GIPHY. Without the key that step is simply skipped by the runner.
+  if (process.env.GIPHY_API_KEY && !fake) env.GIPHY_API_KEY = process.env.GIPHY_API_KEY;
 
   const slug = videoId || check.video.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "video";
   // A double click on Start within the same minute must not start two machines.

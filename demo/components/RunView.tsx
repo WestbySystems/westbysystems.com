@@ -7,7 +7,7 @@ import { ago, api, between, clock, size, span, nice, tidy } from "./util";
 
 const MARK: Record<Step["state"], string> = { todo: "", running: "", done: "✓", skipped: "–", waiting: "!", failed: "✕" };
 
-export default function RunView({ id, admin, onChanged }: { id: string; admin: boolean; onChanged: () => void }) {
+export default function RunView({ id, admin, me, onChanged }: { id: string; admin: boolean; me?: string; onChanged: () => void }) {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -96,6 +96,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
   const finished = state === "done";
   const out = st?.outputs;
 
+  const mine = admin || (me != null && run.by === me);
   const stepList = (
           <ol className="steps">
             {steps.map((s) => (
@@ -159,9 +160,13 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
             <strong>This run&apos;s machine is asleep.</strong> Everything it made is kept for 14 days from when it went to sleep. Wake it to
             watch the draft or download the Premiere package; it goes back to sleep by itself after six hours.
           </p>
-          <button className="btn primary" disabled={busy !== null} onClick={() => act("wake")}>
-            {busy === "wake" ? "Waking…" : "Wake it"}
-          </button>
+          {mine ? (
+            <button className="btn primary" disabled={busy !== null} onClick={() => act("wake")}>
+              {busy === "wake" ? "Waking…" : "Wake it"}
+            </button>
+          ) : (
+            <p className="muted">The person who started this run, or the owner, can wake it.</p>
+          )}
         </div>
       )}
       {run.machine === "stopping" && (
@@ -299,7 +304,7 @@ export default function RunView({ id, admin, onChanged }: { id: string; admin: b
       )}
 
       <div className="row wrap foot">
-        {(run.machine === "up" || run.machine === "starting") && !finished && (
+        {mine && (run.machine === "up" || run.machine === "starting") && !finished && (
           <button className="btn subtle" disabled={busy !== null} onClick={() => act("stop")}>
             {busy === "stop" ? "Stopping…" : "Stop this run"}
           </button>

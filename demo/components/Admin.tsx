@@ -14,7 +14,7 @@ type Account = {
   running: number | null;
   walletDollars: number | null;
   planDollars: number | null;
-  settings: { snapshot: string | null; machineType: string; aiKey: boolean; pretend: boolean };
+  settings: { snapshot: string | null; machineType: string; aiKey: boolean; giphyKey?: boolean; pretend: boolean };
 };
 
 const STEP_IDS = "download, script, match, listen, camera, rounds, assemble, clips, direct, build, render, premiere, check";
@@ -76,6 +76,9 @@ export default function Admin({ me }: { me: Me }) {
             </li>
             <li className={s.aiKey ? "ok" : "warn"}>
               {s.aiKey ? "AI key is set: runs use the AI director." : "No AI key is set, so runs cannot use the AI director yet."}
+            </li>
+            <li className={s.giphyKey ? "ok" : "warn"}>
+              {s.giphyKey ? "GIPHY key is set: runs can add memes." : "No GIPHY key is set, so runs skip the meme step."}
             </li>
             <li className={s.snapshot ? "ok" : "warn"}>
               {s.snapshot ? `New runs start from the saved machine image "${s.snapshot}".` : "No saved machine image is set: runs start from a bare machine."}

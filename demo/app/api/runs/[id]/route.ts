@@ -23,10 +23,11 @@ export const GET = route(async (_req: Request, ctx: Ctx) => {
     const { status, problem } = await readStatus(id);
     detail.status = status;
     detail.statusProblem = problem;
-    // A finished run does not need its machine for long: leave two hours to watch and download,
-    // then Boat puts it to sleep (files kept 14 days; "Wake it" brings them back).
+    // A finished run keeps its machine on for a day, so the draft stays watchable and a 9 GB download
+    // on a slow line is not cut off. Then Boat puts it to sleep (files kept 14 days; "Wake it" brings
+    // them back). An idle large machine costs about $0.07 an hour.
     const finished = status?.state === "done" || status?.state === "failed";
-    const KEEP = 2 * 3600;
+    const KEEP = 24 * 3600;
     if (finished && summary.stopsAt && new Date(summary.stopsAt).getTime() - Date.now() > (KEEP + 600) * 1000) {
       await setLife(id, KEEP).catch(() => {});
       detail.stopsAt = new Date(Date.now() + KEEP * 1000).toISOString();

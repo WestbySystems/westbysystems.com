@@ -167,8 +167,8 @@ export async function stopRun(id: string): Promise<void> {
 
 export async function wakeRun(id: string): Promise<void> {
   await boat(`/sandboxes/${id}/resume`, { method: "POST", body: "{}", okStatuses: [409] });
-  // A woken machine is only for watching and downloading: two hours, then it sleeps again.
-  await setLife(id, 2 * 3600).catch(() => {});
+  // A woken machine is only for watching and downloading: six hours, then it sleeps again.
+  await setLife(id, 6 * 3600).catch(() => {});
 }
 
 // Set how long from now the machine stays on before Boat puts it to sleep (its files are kept).

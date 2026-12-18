@@ -28,6 +28,9 @@ const url = (v: unknown, hosts: RegExp): string | null => {
   return u.toString();
 };
 
+// Every run asks for the best: the runner's own fallbacks (when these are left empty) are weaker.
+const DIRECTOR_MODEL = "claude-fable-5-2";
+
 export const POST = route(async (req: Request) => {
   const who = await requireMember();
   const body = (await req.json().catch(() => ({}))) as Partial<StartRequest>;
@@ -79,8 +82,8 @@ export const POST = route(async (req: Request) => {
     map_and_teams: (typeof body.mapAndTeams === "string" && body.mapAndTeams.trim().slice(0, 200)) || check.video.mapAndTeams,
     options: {
       ai: o.ai ?? true,
-      director_model: typeof o.directorModel === "string" && /^[a-z0-9.-]{3,60}$/.test(o.directorModel) ? o.directorModel : null,
-      preview_height: [360, 540, 720, 1080].includes(Number(o.previewHeight)) ? Number(o.previewHeight) : 720,
+      director_model: typeof o.directorModel === "string" && /^[a-z0-9.-]{3,60}$/.test(o.directorModel) ? o.directorModel : DIRECTOR_MODEL,
+      preview_height: [360, 540, 720, 1080].includes(Number(o.previewHeight)) ? Number(o.previewHeight) : 1080,
       premiere: o.premiere ?? true,
       only_steps: steps(o.onlySteps),
       redo_steps: steps(o.redoSteps),

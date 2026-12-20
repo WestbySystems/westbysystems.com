@@ -230,11 +230,21 @@ async function reportOldLayout(entries: Entry[]): Promise<{ folders: FolderRepor
   };
 }
 
-async function reportVideo(videoId: string): Promise<{ name: string; folders: FolderReport[]; extra: string[]; old?: boolean }> {
+// The Markdown copy of the script, if the folder has one at the top: the only .md file there, or the one
+// named after the video. The run picks it by the same rule (pipeline/script_markdown.py).
+function scriptCopyIn(title: string, entries: Entry[]): string | null {
+  const md = entries.filter((e) => e.kind === "file" && /\.(md|markdown)$/i.test(e.name)).map((e) => e.name);
+  if (md.length === 1) return md[0];
+  const named = md.filter((n) => same(stem(n), title.trim()));
+  return named.length === 1 ? named[0] : null;
+}
+
+async function reportVideo(videoId: string): Promise<{ name: string; folders: FolderReport[]; extra: string[]; old?: boolean; scriptCopy: string | null }> {
   const { title, entries } = await listFolder(videoId);
+  const scriptCopy = scriptCopyIn(title, entries);
   const subs = entries.filter((e) => e.kind === "folder");
   if (!subs.some((s) => STANDARD.some((n) => same(s.name, n))) && looksLikeOldVideo(entries)) {
-    return { name: title, old: true, ...(await reportOldLayout(entries)) };
+    return { name: title, old: true, scriptCopy, ...(await reportOldLayout(entries)) };
   }
   const folders = await Promise.all(
     STANDARD.map(async (name): Promise<FolderReport> => {
@@ -270,7 +280,7 @@ async function reportVideo(videoId: string): Promise<{ name: string; folders: Fo
     }),
   );
   const extra = subs.filter((s) => !STANDARD.some((n) => same(s.name, n)) && !same(s.name, "Old")).map((s) => s.name);
-  return { name: title, folders, extra, old: false };
+  return { name: title, folders, extra, old: false, scriptCopy };
 }
 
 export async function checkFolder(folderId: string, pickedVideoId?: string | null): Promise<CheckResult> {
@@ -329,6 +339,7 @@ export async function checkFolder(folderId: string, pickedVideoId?: string | nul
     name,
     folders: report.folders,
     scriptUrl: row?.script || null,
+    scriptCopy: report.scriptCopy,
     matchUrl: row?.match || null,
     mapAndTeams: row?.mapTeams || null,
     listStatus: row?.status || null,

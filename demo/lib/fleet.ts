@@ -8,4 +8,6 @@
 export const FLEET_IMAGE: string | null = "tito-studio-next"; // null turns several machines off
 // The last image that passed a full rehearsal: used when FLEET_IMAGE cannot be started from.
 export const FLEET_FALLBACK: string | null = "tito-studio-next";
+// The small image of the machine that shares a run's work out (studio/fleet/conduct.sh).
+export const CONDUCTOR_IMAGE = "tito-conductor";
 export const HAND_OUT: string[] = ["listen", "rounds", "render"];

@@ -3,6 +3,7 @@
 // label app=tito-studio; every action checks that label first.
 import "server-only";
 import { HttpError } from "./auth";
+import { CONDUCTOR_IMAGE } from "./fleet";
 import type { MachineState, MatchWanted, RunStatus, RunSummary } from "./types";
 
 const BASE = "https://boat.dev/api/v1";
@@ -161,6 +162,34 @@ export async function createRun(opts: {
   return id as string;
 }
 
+// The conductor: a small machine of its own that shares a run's work out to helper machines and
+// stops itself when the run ends. It needs a Boat key for that: a separate, limited one when there is
+// one in the settings, otherwise this site's own. It keeps no backups, so stopping it erases it.
+// A run never depends on it: without one it finishes on its own machine, so a failure is only noted.
+export async function startConductor(runId: string): Promise<void> {
+  const key = process.env.CONDUCTOR_BOAT_API_KEY || process.env.BOAT_API_KEY;
+  if (!key || !ID.test(runId)) return;
+  try {
+    await boat("/sandboxes", {
+      method: "POST",
+      body: JSON.stringify({
+        name: `studio · helpers of ${runId}`,
+        labels: { app: "tito-studio-conductor", of: runId },
+        type: "small",
+        from: CONDUCTOR_IMAGE,
+        ttlSeconds: 9 * 3600,
+        env: { RUN_ID: runId, CONDUCTOR_BOAT_API_KEY: key },
+        setupScript: "bash /home/user/conductor/conduct.sh",
+        noEnv: true,
+        snapshots: false,
+      }),
+      headers: { "Idempotency-Key": `conductor-${runId}-${Math.floor(Date.now() / 60000)}` },
+    });
+  } catch (e) {
+    console.error("conductor", runId, e instanceof Error ? e.message : e);
+  }
+}
+
 export async function stopRun(id: string): Promise<void> {
   await boat(`/sandboxes/${id}/stop`, { method: "POST", body: "{}", okStatuses: [409] });
 }
@@ -230,6 +259,7 @@ export async function continueRun(id: string, changes: Record<string, unknown>):
   await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path: JOB_PATH, content: JSON.stringify(job, null, 2) }) });
   await boat(`/sandboxes/${id}/commands`, { method: "POST", body: JSON.stringify({ command: runCommand(), detached: true }) });
   await setLife(id, 8 * 3600).catch(() => {});
+  if (Array.isArray(job.options.hand_out) && job.options.hand_out.length) await startConductor(id);
 }
 
 export async function limits(): Promise<any> {

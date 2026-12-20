@@ -73,7 +73,8 @@ export default function NewRun({
   const oldLayout = Boolean(v && v.folders.some((f) => f.level === "error"));
   const empty = Boolean(v && v.folders.some((f) => f.found) && v.folders.every((f) => !f.count));
   const nothing = Boolean(v && !v.folders.some((f) => f.count));
-  const ready = Boolean(v && (pretend || anyway || known || (!empty && !nothing && script.trim() && match.trim())));
+  const copy = v?.scriptCopy || null; // a Markdown copy of the script in the folder stands in for a missing link
+  const ready = Boolean(v && (pretend || anyway || known || (!empty && !nothing && (script.trim() || copy) && match.trim())));
 
   return (
     <section className="card">
@@ -176,6 +177,11 @@ export default function NewRun({
                 Script link <span className="hint">the XMind share link for this video</span>
                 <input type="url" value={script} onChange={(e) => setScript(e.target.value)} placeholder="https://app.xmind.com/share/…" />
               </label>
+              {copy && !script.trim() && (
+                <p className="note">
+                  No script link, so the run reads the copy in the folder ({copy}). The XMind link is better: it keeps the bubble colours.
+                </p>
+              )}
               <label>
                 Match link <span className="hint">the full match on YouTube</span>
                 <input type="url" value={match} onChange={(e) => setMatch(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
@@ -190,13 +196,15 @@ export default function NewRun({
             <span className="muted">
               {pretend
                 ? "Rehearsal mode: this plays a two-minute practice run and builds nothing."
-                : anyway && (empty || !script.trim() || !match.trim())
+                : anyway && (empty || (!script.trim() && !copy) || !match.trim())
                 ? "Owner override is on: this starts even without the links."
                 : ready
                 ? "A full run usually takes 1.5 to 2.5 hours. You can close this page; it keeps going."
                 : empty || nothing
                   ? "Add the recordings in Drive, then check again."
-                  : "Add the script and match links to start."}
+                  : copy
+                    ? "Add the match link to start."
+                    : "Add the script and match links to start."}
             </span>
           </div>
         </div>

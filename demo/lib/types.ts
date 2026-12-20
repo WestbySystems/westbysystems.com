@@ -91,6 +91,7 @@ export type CheckResult = {
     name: string;
     folders: FolderReport[];
     scriptUrl: string | null;
+    scriptCopy?: string | null; // a Markdown copy of the script at the top of the folder: used when there is no link
     matchUrl: string | null;
     mapAndTeams: string | null;
     listStatus: string | null;

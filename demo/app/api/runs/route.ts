@@ -1,7 +1,7 @@
 // The list of runs, and "Start the run".
 import { createHash } from "node:crypto";
 import { HttpError, requireMember, route } from "@/lib/auth";
-import { createRun, listRuns, readStatus, runCommand } from "@/lib/boat";
+import { createRun, listRuns, readStatus, runCommand, startConductor } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
 import { FLEET_FALLBACK, FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
 import { imageForFolder, isKnownFolder } from "@/lib/known";
@@ -89,7 +89,7 @@ export const POST = route(async (req: Request) => {
   // Links read from the Drive "Video list" sheet get exactly the same check as links typed on the page.
   const scriptUrl = url(body.scriptUrl, SCRIPT_HOSTS) || url(check.video.scriptUrl, SCRIPT_HOSTS);
   const matchUrl = url(body.matchUrl, MATCH_HOSTS) || url(check.video.matchUrl, MATCH_HOSTS);
-  if (!scriptUrl && !fake && !force && !known) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
+  if (!scriptUrl && !check.video.scriptCopy && !fake && !force && !known) throw new HttpError(400, "The script link is missing. Paste the XMind share link.");
   if (!matchUrl && !fake && !force && !known) throw new HttpError(400, "The match link is missing. Paste the link to the match video.");
 
   let videoId: string | null = null;
@@ -174,5 +174,6 @@ export const POST = route(async (req: Request) => {
     }
   }
   if (!id) throw last;
+  if (job.options.hand_out) await startConductor(id);
   return Response.json({ id });
 });

@@ -1,10 +1,12 @@
 "use client";
 // The owner's control panel: everything Studio has, plus the controls and the money.
 import { useEffect, useState } from "react";
+import { waitsFor, type Changed } from "@/lib/settings";
 import type { Me } from "@/lib/types";
 import NewRun, { type OwnerOptions } from "./NewRun";
 import RunView from "./RunView";
 import { RunList, useRuns } from "./Studio";
+import VideoStyle from "./VideoStyle";
 import { api, clock } from "./util";
 
 type Account = {
@@ -24,7 +26,8 @@ export default function Admin({ me }: { me: Me }) {
   const [open, setOpen] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [accountProblem, setAccountProblem] = useState<string | null>(null);
-  const [opt, setOpt] = useState<OwnerOptions>({ ai: true, premiere: true, previewHeight: 1080, machineType: "large", directorModel: null, onlySteps: null });
+  const [opt, setOpt] = useState<OwnerOptions>({ premiere: true, machineType: "large", directorModel: null, onlySteps: null });
+  const [changed, setChanged] = useState<Changed>({});
   const [only, setOnly] = useState("");
   const [redo, setRedo] = useState("");
   const [mapNote, setMapNote] = useState<string | null>(null);
@@ -87,25 +90,33 @@ export default function Admin({ me }: { me: Me }) {
         )}
       </section>
 
-      <details className="card fold">
+      <VideoStyle
+        changed={changed}
+        onChange={setChanged}
+        runs={runs}
+        owner
+        locked={opt.directorModel ? { "director.model": "The model named under Advanced is used instead." } : undefined}
+      >
+      <details className="fold advanced">
         <summary>
-          Options for the next run
+          Advanced
           <span className="muted">
-            {opt.ai !== false ? "AI on" : "AI off"} · {opt.premiere !== false ? "Premiere on" : "Premiere off"} · {opt.previewHeight}p · {opt.machineType} machine
+            {opt.premiere !== false ? "Premiere on" : "Premiere off"} · {opt.machineType} machine
             {opt.handOut === false ? " · one machine" : ""}
+            {opt.stopAtReady ? " · stop at Ready" : ""}
             {opt.startAnyway ? " · start anyway" : ""}
           </span>
         </summary>
-        <p className="muted">These apply to runs you start from this page. Runs started from the Videos page always use the best settings: AI on, Premiere package on, 1080p draft, large machine.</p>
+        <p className="muted">These apply to runs you start from this page, and only you see them. Using the AI is control 9 above, and the size of the draft is control 10.</p>
         <div className="grid">
-          <label className="check">
-            <input type="checkbox" checked={opt.ai !== false} onChange={(e) => setOpt({ ...opt, ai: e.target.checked })} /> Use the paid AI steps (clip descriptions and AI director)
-          </label>
           <label className="check">
             <input type="checkbox" checked={opt.premiere !== false} onChange={(e) => setOpt({ ...opt, premiere: e.target.checked })} /> Make the Premiere package
           </label>
           <label className="check">
             <input type="checkbox" checked={opt.handOut !== false} onChange={(e) => setOpt({ ...opt, handOut: e.target.checked })} /> Use several machines when that is faster
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={opt.stopAtReady === true} onChange={(e) => setOpt({ ...opt, stopAtReady: e.target.checked })} /> Stop at Ready so I can tune (the cut is built, nothing is rendered until Make is pressed)
           </label>
           <label className="check">
             <input type="checkbox" checked={opt.startAnyway === true} onChange={(e) => setOpt({ ...opt, startAnyway: e.target.checked })} /> Start even if the folder check finds problems or the links are missing
@@ -115,17 +126,14 @@ export default function Admin({ me }: { me: Me }) {
             <input value={opt.videoId || ""} onChange={(e) => setOpt({ ...opt, videoId: e.target.value.trim() || null })} placeholder="for example: prx-miks-demo" />
           </label>
           <label>
-            AI director model (empty for the best one)
-            <input value={opt.directorModel || ""} onChange={(e) => setOpt({ ...opt, directorModel: e.target.value.trim() || null })} placeholder="claude-fable-5-2" />
-          </label>
-          <label>
-            Draft size
-            <select value={opt.previewHeight} onChange={(e) => setOpt({ ...opt, previewHeight: Number(e.target.value) })}>
-              <option value={360}>360p (fast)</option>
-              <option value={540}>540p</option>
-              <option value={720}>720p</option>
-              <option value={1080}>1080p (best)</option>
-            </select>
+            Another AI director model, by name (empty to use control 9)
+            <input value={opt.directorModel || ""} disabled={Boolean(waitsFor("director.model", changed))}
+              onChange={(e) => {
+                setOpt({ ...opt, directorModel: e.target.value.trim() || null });
+                const { "director.model": _, ...rest } = changed; // a name typed here takes the control's place
+                setChanged(rest);
+              }}
+              placeholder="claude-fable-5-2" />
           </label>
           <label>
             Machine size
@@ -162,11 +170,14 @@ export default function Admin({ me }: { me: Me }) {
         </div>
         <p className="muted small">Step names: {STEP_IDS}.</p>
       </details>
+      </VideoStyle>
 
       <NewRun
         pretend={me.pretend}
         ownerOptions={opt}
+        changed={changed}
         onStarted={async (id) => {
+          setChanged({}); // the next run starts from today's values again
           await refresh();
           setOpen(id);
         }}

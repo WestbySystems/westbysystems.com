@@ -1,7 +1,9 @@
 "use client";
 // "Start a new video": paste the Drive link, see what is in the folder, press Start.
 import { useState } from "react";
+import { inUse, type Changed } from "@/lib/settings";
 import type { CheckResult, StartRequest } from "@/lib/types";
+import HelperLight from "./HelperLight";
 import { api, nice } from "./util";
 
 export type OwnerOptions = NonNullable<StartRequest["options"]>;
@@ -9,10 +11,12 @@ export type OwnerOptions = NonNullable<StartRequest["options"]>;
 export default function NewRun({
   onStarted,
   ownerOptions,
+  changed = {},
   pretend,
 }: {
   onStarted: (id: string) => void;
   ownerOptions?: OwnerOptions; // only the owner's control panel passes these
+  changed?: Changed; // the controls somebody moved under "Video style"
   pretend?: boolean; // the site is in pretend mode: Start plays a fake run, so any folder will do
 }) {
   const [link, setLink] = useState("");
@@ -42,6 +46,7 @@ export default function NewRun({
     if (!check?.video) return;
     setBusy("start");
     setProblem(null);
+    const settings = inUse(changed);
     try {
       const body: StartRequest = {
         folderUrl: link,
@@ -54,6 +59,7 @@ export default function NewRun({
         matchUrl: match || null,
         mapAndTeams: check.video.mapAndTeams,
         options: ownerOptions,
+        ...(Object.keys(settings).length ? { settings } : {}),
       };
       const r = await api<{ id: string }>("/api/runs", { method: "POST", body: JSON.stringify(body) });
       setCheck(null);
@@ -67,6 +73,7 @@ export default function NewRun({
   }
 
   const v = check?.video;
+  const moved = Object.keys(inUse(changed)).length;
   const anyway = Boolean(ownerOptions?.startAnyway);
   const rowNote = (s: string) => Boolean(v && v.folders.some((f) => s.startsWith(`${f.name}: `)));
   const known = Boolean(check?.known);
@@ -207,6 +214,12 @@ export default function NewRun({
                     : "Add the script and match links to start."}
             </span>
           </div>
+          {moved > 0 && (
+            <p className="note">
+              This run uses your video style: {moved} setting{moved === 1 ? " is" : "s are"} changed from today&apos;s value{moved === 1 ? "" : "s"}.
+            </p>
+          )}
+          {!pretend && <HelperLight />}
         </div>
       )}
     </section>

@@ -198,10 +198,14 @@ async function filesBelow(id: string, depth = 2): Promise<string[]> {
   return here.concat(...deeper);
 }
 
+// Folders in a video's folder that a run leaves alone on purpose: Old, and Final, where the editors put the
+// finished video.
+const setAside = (name: string) => same(name, "Old") || same(name, "Final");
+
 // The same five rows as the standard layout, filled from an older-layout folder.
 async function reportOldLayout(entries: Entry[]): Promise<{ folders: FolderReport[]; extra: string[] }> {
   const files = entries.filter((e) => e.kind === "file").map((e) => e.name);
-  const subs = entries.filter((e) => e.kind === "folder" && !same(e.name, "Old"));
+  const subs = entries.filter((e) => e.kind === "folder" && !setAside(e.name));
   const kindOf = (n: string) => (CAMERA_DIR.test(n) ? "camera" : RESHOOT_DIR.test(n) ? "reshoots" : CLIP_DIR.test(n) ? "clips" : null);
   const inside = await Promise.all(subs.map(async (s) => ({ kind: kindOf(s.name.trim()), name: s.name, files: kindOf(s.name.trim()) ? await filesBelow(s.id) : [] })));
   const voice = files.filter((f) => AUDIO.test(f) && !NOT_FINAL.test(stem(f)));
@@ -279,7 +283,7 @@ async function reportVideo(videoId: string): Promise<{ name: string; folders: Fo
       return { name, found: true, count: files.length, examples: names.slice(0, 4), note, level };
     }),
   );
-  const extra = subs.filter((s) => !STANDARD.some((n) => same(s.name, n)) && !same(s.name, "Old")).map((s) => s.name);
+  const extra = subs.filter((s) => !STANDARD.some((n) => same(s.name, n)) && !setAside(s.name)).map((s) => s.name);
   return { name: title, folders, extra, old: false, scriptCopy };
 }
 

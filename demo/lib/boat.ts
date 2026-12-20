@@ -4,7 +4,7 @@
 import "server-only";
 import { HttpError } from "./auth";
 import { CONDUCTOR_IMAGE } from "./fleet";
-import type { MachineState, MatchWanted, RunStatus, RunSummary } from "./types";
+import type { HelperState, MachineState, MatchWanted, RunStatus, RunSummary } from "./types";
 
 const BASE = "https://boat.dev/api/v1";
 export const APP_LABEL = "tito-studio";
@@ -251,7 +251,8 @@ export function runCommand(): string {
 // Start the runner again on the same machine. It skips what is already finished, so this is how
 // a run that is waiting (or stopped on a problem) carries on. "changes" are merged into the
 // job's options first, for example { retry_match: true }.
-export async function continueRun(id: string, changes: Record<string, unknown>): Promise<void> {
+// "helpers: false" starts no conductor: for a rebuild that stops at Ready again, which hands nothing out.
+export async function continueRun(id: string, changes: Record<string, unknown>, helpers = true): Promise<void> {
   const text = await readText(id, JOB_PATH);
   if (text == null) throw new HttpError(409, "The machine is not answering. If it is asleep, wake it first.");
   const job = JSON.parse(text);
@@ -259,9 +260,29 @@ export async function continueRun(id: string, changes: Record<string, unknown>):
   await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path: JOB_PATH, content: JSON.stringify(job, null, 2) }) });
   await boat(`/sandboxes/${id}/commands`, { method: "POST", body: JSON.stringify({ command: runCommand(), detached: true }) });
   await setLife(id, 8 * 3600).catch(() => {});
-  if (Array.isArray(job.options.hand_out) && job.options.hand_out.length) await startConductor(id);
+  if (helpers && Array.isArray(job.options.hand_out) && job.options.hand_out.length) await startConductor(id);
 }
 
 export async function limits(): Promise<any> {
   return boat("/limits");
+}
+
+// Is the match helper on the owner's Mac running? Every half minute it renames one empty Boat
+// environment to "studio-match-helper-<seconds since 1970>" (studio/runner/match_helper.sh). Only that
+// name is looked at; everything else in Boat's answer is dropped here and never sent on or logged.
+// The light goes off when the newest stamp is older than 80 seconds: with the page asking every 15
+// seconds that is well inside two minutes, and one late stamp does not make it flicker.
+const HELPER_STAMP = /^studio-match-helper-(\d{9,11})$/;
+const HELPER_FRESH = 80;
+
+export async function helperState(): Promise<HelperState> {
+  try {
+    const r = await boat("/environments");
+    const stamps = ((r.environments || []) as { name?: string }[]).map((e) => Number(HELPER_STAMP.exec(e.name || "")?.[1] || 0));
+    const last = Math.max(0, ...stamps);
+    if (!last) return "unknown"; // no helper that leaves stamps has run yet
+    return Date.now() / 1000 - last <= HELPER_FRESH ? "on" : "off";
+  } catch {
+    return "unknown";
+  }
 }

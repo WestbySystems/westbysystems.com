@@ -51,6 +51,12 @@ export async function requireAdmin(): Promise<Me> {
   return m;
 }
 
+// Who may use the ten controls ("Video style"): everyone on the guest list, or with STUDIO_CONTROLS=owner only
+// the owner. The page hides them from the others and the server refuses them.
+export function mayTune(who: Me): boolean {
+  return who.role === "admin" || (process.env.STUDIO_CONTROLS || "everyone").trim().toLowerCase() === "everyone";
+}
+
 // A request that changes something must come from one of this site's own pages. The login cookie
 // already keeps other websites out in a normal browser; this is the second lock on the same door.
 function sameSite(req: unknown): void {

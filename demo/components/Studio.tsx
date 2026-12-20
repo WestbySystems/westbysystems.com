@@ -2,9 +2,11 @@
 // Tito's page: start a video, and watch any run.
 import { useCallback, useEffect, useState } from "react";
 import { byLabel } from "@/lib/names";
+import type { Changed } from "@/lib/settings";
 import type { Me, RunSummary } from "@/lib/types";
 import NewRun from "./NewRun";
 import RunView from "./RunView";
+import VideoStyle from "./VideoStyle";
 import { ago, api, nice } from "./util";
 
 export function useRuns() {
@@ -48,7 +50,7 @@ export function RunList({ runs, open, onOpen, admin }: { runs: RunSummary[]; ope
             <span className={`led ${r.machine} ${r.machine === "up" && r.state ? r.state : ""}`} />
             <span className="rname">{nice(r.title || r.name)}</span>
             <span className="muted">{ago(r.createdAt)}</span>
-            <span className="muted">{(r.machine === "up" && r.state && STATE[r.state]) || WORD[r.machine]}</span>
+            <span className="muted">{(r.machine === "up" && r.state && (r.ready ? "Ready" : STATE[r.state])) || WORD[r.machine]}</span>
             {admin && <span className="muted">{r.dollars != null ? `$${r.dollars.toFixed(2)}` : ""}</span>}
           </button>
         </li>
@@ -60,6 +62,7 @@ export function RunList({ runs, open, onOpen, admin }: { runs: RunSummary[]; ope
 export default function Studio({ me }: { me: Me }) {
   const { runs, problem, refresh } = useRuns();
   const [open, setOpen] = useState<string | null>(null);
+  const [changed, setChanged] = useState<Changed>({});
 
   // Open the newest run that is still on (or failing that the newest run), so a returning visitor lands on it.
   useEffect(() => {
@@ -77,9 +80,12 @@ export default function Studio({ me }: { me: Me }) {
       {me.pretend && (
         <p className="note warn">Rehearsal mode is on: Start plays a short practice run to test this page. Nothing is built.</p>
       )}
+      {me.controls && <VideoStyle changed={changed} onChange={setChanged} runs={runs} owner={me.role === "admin"} />}
       <NewRun
         pretend={me.pretend}
+        changed={changed}
         onStarted={async (id) => {
+          setChanged({}); // the next run starts from today's values again
           await refresh();
           setOpen(id);
         }}

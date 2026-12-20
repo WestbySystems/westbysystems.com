@@ -2,6 +2,8 @@
 // One run, live: what is happening now, what is done, what is still to come, and the results.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunDetail, Step } from "@/lib/types";
+import CutBar from "./CutBar";
+import HelperLight from "./HelperLight";
 import MatchNeeded from "./MatchNeeded";
 import { ago, api, between, clock, size, span, nice, tidy } from "./util";
 
@@ -60,6 +62,27 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
     }
   }
 
+  // "Make": the run stopped at Ready; render the draft and build the package from its current settings.
+  async function make() {
+    setBusy("make");
+    try {
+      await api(`/api/runs/${id}/make`, { method: "POST", body: JSON.stringify({}) });
+      setDraftSrc(null); // a draft made after this is a new file: the player must not keep an older link
+      await load();
+      onChanged();
+    } catch (e: any) {
+      setProblem(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // A control was moved at Ready: build the cut again with these settings and stop at Ready again.
+  async function rebuild(settings: Record<string, boolean | number | string>) {
+    await api(`/api/runs/${id}/make`, { method: "POST", body: JSON.stringify({ settings, stay: true }) });
+    await load();
+  }
+
   async function act(what: "stop" | "wake" | "delete") {
     if (what === "stop" && !confirm("Stop this run? What it has made so far is kept for 14 days.")) return;
     if (what === "delete" && !confirm("Delete this run and everything it made? This cannot be undone.")) return;
@@ -94,6 +117,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   const pct = Math.round(100 * Math.min(1, Math.max(0, st?.progress ?? (steps.length ? done / steps.length : 0))));
   const state = st?.state;
   const finished = state === "done";
+  const ready = state === "waiting" && Boolean(st?.ready); // stopped at Ready: waits for Make, not for the match
   const out = st?.outputs;
 
   const mine = admin || (me != null && run.by === me);
@@ -136,7 +160,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             {run.by && run.by.length <= 14 ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : ""}
           </p>
         </div>
-        <span className={`pill ${finished ? "good" : state === "failed" ? "bad" : state === "waiting" ? "warn" : ""}`}>
+        <span className={`pill ${finished || ready ? "good" : state === "failed" ? "bad" : state === "waiting" ? "warn" : ""}`}>
           {run.machine === "asleep"
             ? "Asleep"
             : run.machine === "stopping"
@@ -147,9 +171,11 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
                 ? "Finished"
                 : state === "failed"
                   ? "Stopped on a problem"
-                  : state === "waiting"
-                    ? "Waiting"
-                    : "Running"}
+                  : ready
+                    ? "Ready"
+                    : state === "waiting"
+                      ? "Waiting"
+                      : "Running"}
         </span>
       </div>
       {problem && <p className="note bad">{problem}</p>}
@@ -251,8 +277,27 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             </div>
           )}
 
-          {state === "waiting" && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}
-          {state === "waiting" && !admin && (
+          {ready && (
+            <div className="callout">
+              <p>
+                <strong>The cut is ready.</strong> Nothing is rendered yet. Make renders the draft and builds the Premiere package
+                from the settings this run has now. It reuses the AI&apos;s saved work, so no AI is paid again.
+              </p>
+              {mine ? (
+                <button className="btn primary" disabled={busy !== null} onClick={make}>
+                  {busy === "make" ? "Starting…" : "Make the draft"}
+                </button>
+              ) : (
+                <p className="muted">The person who started this run, or the owner, can press Make.</p>
+              )}
+            </div>
+          )}
+          {st?.cut && state !== "failed" && (
+            <CutBar key={id} cut={st.cut} ready={ready} mine={mine} working={busy !== null || (!ready && !finished)} onBuild={rebuild} />
+          )}
+          {state === "waiting" && !ready && <HelperLight />}
+          {state === "waiting" && !ready && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}
+          {state === "waiting" && !ready && !admin && (
             <div className="callout">
               <p>
                 <strong>The run is waiting for the match recording.</strong> YouTube would not hand the match to the build machine this
@@ -270,13 +315,85 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             </div>
           )}
 
+          {st.requests && (
+            <div className="notices">
+              <h3>What you asked your editors for</h3>
+              {st.requests.total === 0 ? (
+                <p className="muted">Your script has no requests for your editors.</p>
+              ) : (
+                <>
+                  <p>Your script has {st.requests.total} requests for your editors. In this draft:</p>
+                  <ul>
+                    {st.requests.states.map((s) => (
+                      <li key={s.state}><strong>{s.count}</strong> {s.name}</li>
+                    ))}
+                  </ul>
+                  <details className="fold said">
+                    <summary>By kind of request</summary>
+                    <p className="muted">
+                      A request that asks for two things is counted under both, so these add up to more than the total. The
+                      kinds are sorted by keyword rules, which are right most of the time, not always.
+                    </p>
+                    <ul>
+                      {st.requests.kinds.map((k) => (
+                        <li key={k.kind}>
+                          <strong>{k.name}:</strong> {k.done} done, {k.partly} partly done, {k.left} left for your editor, {k.under_clip} under a clip you delivered
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  {(st.requests.left.length > 0 || st.requests.left_more > 0) && (
+                    <details className="fold said">
+                      <summary>Read the requests left for your editor</summary>
+                      <ul>
+                        {st.requests.left.map((r, i) => (
+                          <li key={i}>
+                            <strong>{r.where}{r.clock ? ` (${r.clock} in the draft)` : ""}:</strong> {r.words}
+                            <span className="muted"> · {r.why}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {st.requests.left_more > 0 && (
+                        <p className="muted">And {st.requests.left_more} more that do not fit on this page.</p>
+                      )}
+                    </details>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {(st.notices || []).length > 0 && (
             <div className="notices">
               <h3>Worth knowing</h3>
               {(st.notices || []).map((n, i) => (
-                <p key={i} className={`note ${n.level === "warn" ? "warn" : ""}`}>{tidy(n.text)}</p>
+                <div key={i} className={`note ${n.level === "warn" ? "warn" : ""}`}>
+                  {tidy(n.text)}
+                  {(n.lines || []).length > 0 && (
+                    <details className="fold said">
+                      <summary>{(n.lines || []).length === 1 ? "Read the line" : "Read the lines"}</summary>
+                      <ul>
+                        {(n.lines || []).map((l, k) => (
+                          <li key={k}><strong>{l.where}:</strong> {l.words}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
               ))}
             </div>
+          )}
+
+          {(st.report_card || []).length > 0 && (
+            <details className="fold">
+              <summary>How well the match was read</summary>
+              {(st.report_card || []).map((r, i) => (
+                <p key={i}>
+                  <strong>{r.name}:</strong> {r.measured ? r.text : `not measured. ${r.why || ""}`}
+                  {admin && r.measured && r.source && <span className="muted"> (from {r.source})</span>}
+                </p>
+              ))}
+            </details>
           )}
 
           {finished ? (
@@ -291,7 +408,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             </>
           )}
 
-          {!finished && state !== "failed" && (
+          {!finished && state !== "failed" && !ready && (
             <div className="callout quiet">
               <p>
                 <strong>When it is done:</strong>{" "}

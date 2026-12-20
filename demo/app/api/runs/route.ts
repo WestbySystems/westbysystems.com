@@ -1,11 +1,12 @@
 // The list of runs, and "Start the run".
 import { createHash } from "node:crypto";
-import { HttpError, requireMember, route } from "@/lib/auth";
+import { HttpError, mayTune, requireMember, route } from "@/lib/auth";
 import { createRun, listRuns, readStatus, runCommand, startConductor } from "@/lib/boat";
 import { checkFolder, folderIdFromLink } from "@/lib/drive";
 import { FLEET_FALLBACK, FLEET_IMAGE, HAND_OUT } from "@/lib/fleet";
 import { imageForFolder, isKnownFolder } from "@/lib/known";
 import { byLabel } from "@/lib/names";
+import { checkChanged, today } from "@/lib/settings";
 import type { StartRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,10 @@ export const GET = route(async () => {
     runs.filter((r) => r.machine === "up").slice(0, 8).map(async (r) => {
       const s = await readStatus(r.id).catch(() => null);
       r.state = s?.status?.state ?? null;
+      if (s?.status?.state === "waiting" && s.status.ready) r.ready = true;
       r.title = s?.status?.video?.name ?? null;
+      const bill = s?.status?.cost?.ai_usd;
+      if (who.role === "admin" && r.state === "done" && s?.status?.video?.id !== "rehearsal" && typeof bill === "number") r.aiDollars = bill;
     }),
   );
   return Response.json({ runs });
@@ -44,13 +48,17 @@ const SCRIPT_HOSTS = /(^|\.)xmind\.(ai|com|app|net)$/;
 const MATCH_HOSTS = /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/;
 // How many runs one person may start in 24 hours. Each run costs machine time and AI money.
 const RUNS_PER_DAY = { member: 4, admin: 12 };
-const DIRECTOR_MODEL = "claude-fable-5-2";
 
 export const POST = route(async (req: Request) => {
   const who = await requireMember();
   const body = (await req.json().catch(() => ({}))) as Partial<StartRequest>;
   const folderId = folderIdFromLink(String(body.folderUrl || ""));
   if (!folderId) throw new HttpError(400, "The Drive folder link is missing.");
+
+  // The ten controls: only what somebody moved. Every value is checked here against the settings list.
+  const { changed, problems } = checkChanged(body.settings);
+  if (problems.length) throw new HttpError(400, problems.join(" "));
+  if (Object.keys(changed).length && !mayTune(who)) throw new HttpError(403, "Only the owner can change the video style.");
 
   // Never trust ids from the browser: read the folder again and take them from Google.
   const check = await checkFolder(folderId, body.videoFolderId || null);
@@ -125,15 +133,22 @@ export const POST = route(async (req: Request) => {
     match_url: matchUrl,
     map_and_teams: (typeof body.mapAndTeams === "string" && body.mapAndTeams.trim().slice(0, 200)) || check.video.mapAndTeams,
     options: {
-      ai: o.ai ?? true,
-      director_model: typeof o.directorModel === "string" && /^[a-z0-9.-]{3,60}$/.test(o.directorModel) ? o.directorModel : DIRECTOR_MODEL,
-      preview_height: [360, 540, 720, 1080].includes(Number(o.previewHeight)) ? Number(o.previewHeight) : 1080,
+      // A moved control wins over the older option for the same thing, and is written there too: a machine
+      // image from before the settings list reads only the older one.
+      ai: changed["director.on"] ?? o.ai ?? today("director.on"),
+      director_model: changed["director.model"] ?? (typeof o.directorModel === "string" && /^[a-z0-9.-]{3,60}$/.test(o.directorModel) ? o.directorModel : today("director.model")),
+      preview_height: changed["video.height"] ?? ([360, 540, 720, 1080].includes(Number(o.previewHeight)) ? Number(o.previewHeight) : today("video.height")),
       premiere: o.premiere ?? true,
       only_steps: steps(o.onlySteps),
       redo_steps: steps(o.redoSteps),
       // Several machines: on for every run once the fleet image is in use; only the owner can turn it off.
       hand_out: FLEET_IMAGE && !fake && o.handOut !== false ? HAND_OUT : null,
+      // "Stop at Ready so I can tune": the key is there only when the switch is on (CONTRACT.md section 2).
+      ...(o.stopAtReady === true ? { stop_at_ready: true } : {}),
       ...(fake ? { rehearsal: true, rehearsal_seconds: 8 } : {}),
+      ...("memes.on" in changed ? { memes: changed["memes.on"] } : {}),
+      // Absent when nothing was moved, so such a run is exactly the run it always was.
+      ...(Object.keys(changed).length ? { settings: changed } : {}),
     },
   };
 

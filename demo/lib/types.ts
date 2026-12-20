@@ -54,6 +54,8 @@ export type RunStatus = {
   cut?: CutView | null;
   // Present only while a run asked to stop at Ready has stopped there (state is "waiting" then too).
   ready?: { at?: string | null } | null;
+  // Parts of the cut rendered alone, newest first (CONTRACT.md section 10). Absent when none was asked for.
+  tests?: TestRender[] | null;
   // How well the match was read (CONTRACT.md section 8). Absent on runs from an older image.
   report_card?: { name: string; measured: boolean; text: string; source?: string | null; why?: string }[] | null;
 };
@@ -70,6 +72,23 @@ export type CutView = {
   cuts_per_minute: number | null;
   settings: Record<string, boolean | number | string>; // the changed settings this cut was built with
   ai_saved: { director: boolean; memes: boolean }; // which of the AI's work can be used again without paying
+  test_render?: boolean; // this run's machine can render a part of the cut alone
+};
+
+export type TestRender = {
+  id: string;
+  state: "running" | "done" | "failed";
+  at?: string | null;
+  progress?: number | null;
+  detail?: string | null;
+  problem?: string | null;
+  asked?: { from: number; to: number };
+  height?: number;
+  settings?: Record<string, boolean | number | string>; // what the cut it shows was built with
+  from?: number; // what was really rendered: whole shots
+  to?: number;
+  seconds?: number;
+  file?: string | null;
 };
 
 // "up" = the machine is on; "asleep" = stopped by Boat, disk kept; "gone" = error or cancelled.

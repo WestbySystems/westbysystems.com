@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CutView } from "@/lib/types";
 import { inUse, type Changed } from "@/lib/settings";
+import type { TestRender as Test } from "@/lib/types";
+import TestRender, { inside, type Window } from "./TestRender";
 import VideoStyle from "./VideoStyle";
 
 const at = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
@@ -17,7 +19,8 @@ const same = (a: Changed, b: Changed) => {
 };
 const WAIT = 1200; // a slider is let go before anything is sent
 
-export function Bar({ cut }: { cut: CutView }) {
+// "picked" is the part a test render would show; a click on the bar puts its start there.
+export function Bar({ cut, picked, onPick }: { cut: CutView; picked?: Window; onPick?: (at: number) => void }) {
   const total = cut.seconds || 1;
   const stripes = useMemo(() => {
     let t = 0;
@@ -37,7 +40,14 @@ export function Bar({ cut }: { cut: CutView }) {
   return (
     <>
       <div className="cutbar" role="img" aria-label={`The planned video, ${at(cut.seconds)} long, in ${cut.sections.length} sections`}>
-        <div className="stripes">
+        <div
+          className={`stripes ${onPick ? "pick" : ""}`}
+          onClick={onPick && ((e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            onPick((total * (e.clientX - box.left)) / (box.width || 1));
+          })}
+        >
+          {picked && <b style={{ left: `${(100 * picked.from) / total}%`, width: `${(100 * picked.long) / total}%` }} />}
           {stripes.map((s) => (
             <i key={s.from} className={css(s.kind)} style={{ flexGrow: s.long }} title={`${at(s.from)}  ${s.kind}, ${s.long.toFixed(1)} s`} />
           ))}
@@ -82,18 +92,24 @@ function locks(cut: CutView): Record<string, string> {
   return out;
 }
 
-export default function CutBar({ cut, ready, mine, working, onBuild }: {
+export default function CutBar({ run, cut, tests, ready, mine, working, onBuild, onTest }: {
+  run: string;
   cut: CutView;
+  tests: Test[]; // the parts rendered alone so far
   ready: boolean; // the run stands at Ready
   mine: boolean;
   working: boolean; // the machine is busy
   onBuild: (settings: Changed) => Promise<void>; // builds the cut again and stays at Ready
+  onTest: () => Promise<unknown>; // a test render was asked for: look at the run again
 }) {
   const [changed, setChanged] = useState<Changed | null>(null); // null: as the cut on the machine has them
   const [tuning, setTuning] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [part, setPart] = useState<Window>({ from: 0, long: 60 });
   const sent = useRef<string | null>(null);
   const want = inUse(changed ?? cut.settings);
+  const picked = inside(part, cut.seconds); // the video may have become shorter since
+  const canTest = Boolean(cut.test_render);
   const behind = changed !== null && !same(want, inUse(cut.settings));
   const key = JSON.stringify(Object.entries(want).sort());
 
@@ -113,9 +129,13 @@ export default function CutBar({ cut, ready, mine, working, onBuild }: {
   return (
     <div className={`cut ${behind ? "behind" : ""}`}>
       <h3>{ready || tuning ? "The planned video" : "What is on screen"}</h3>
-      <Bar cut={cut} />
+      <Bar cut={cut} {...(canTest && mine ? { picked, onPick: (s: number) => setPart(inside({ ...picked, from: s }, cut.seconds)) } : {})} />
       {behind && !problem && <p className="muted" role="status">Building the cut again with your change. The bar still shows the cut before it.</p>}
       {problem && <p className="note bad">{problem}</p>}
+      {(canTest || tests.length > 0) && (
+        <TestRender run={run} seconds={cut.seconds} tests={tests} window={picked} onWindow={setPart} busy={working || (behind && ready)}
+          mine={mine && canTest} onStarted={onTest} />
+      )}
       {tuning && mine && (
         <VideoStyle
           changed={changed ?? cut.settings}

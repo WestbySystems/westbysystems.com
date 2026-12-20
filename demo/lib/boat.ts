@@ -257,6 +257,7 @@ export async function continueRun(id: string, changes: Record<string, unknown>, 
   if (text == null) throw new HttpError(409, "The machine is not answering. If it is asleep, wake it first.");
   const job = JSON.parse(text);
   job.options = { ...(job.options || {}), ...changes };
+  if (!("test_render" in changes)) delete job.options.test_render; // an earlier test render is not asked for again
   await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path: JOB_PATH, content: JSON.stringify(job, null, 2) }) });
   await boat(`/sandboxes/${id}/commands`, { method: "POST", body: JSON.stringify({ command: runCommand(), detached: true }) });
   await setLife(id, 8 * 3600).catch(() => {});

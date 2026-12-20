@@ -1,6 +1,7 @@
 "use client";
 // One run, live: what is happening now, what is done, what is still to come, and the results.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { testing, testsOf } from "@/lib/tests";
 import type { RunDetail, Step } from "@/lib/types";
 import CutBar from "./CutBar";
 import HelperLight from "./HelperLight";
@@ -15,6 +16,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
   const [draftSrc, setDraftSrc] = useState<string | null>(null);
+  const [look, setLook] = useState(0); // counted up to start looking every few seconds again
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
@@ -32,15 +34,19 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   }, [id]);
 
   useEffect(() => {
-    let live = true;
     setRun(null);
     setDraftSrc(null);
     setLog(null);
+  }, [id]);
+
+  useEffect(() => {
+    let live = true;
     const tick = async () => {
       const r = await load();
       if (!live) return;
       const s = r?.status?.state;
-      const settled = r && (r.machine === "asleep" || r.machine === "gone" || s === "done" || s === "failed");
+      const rendering = r?.machine === "up" && testing(r.status);
+      const settled = r && !rendering && (r.machine === "asleep" || r.machine === "gone" || s === "done" || s === "failed");
       timer.current = setTimeout(tick, settled ? 60000 : 4000);
     };
     tick();
@@ -48,7 +54,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
       live = false;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [id, load]);
+  }, [id, load, look]);
 
   async function carryOn(retryMatch: boolean) {
     setBusy("retry");
@@ -81,6 +87,18 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   async function rebuild(settings: Record<string, boolean | number | string>) {
     await api(`/api/runs/${id}/make`, { method: "POST", body: JSON.stringify({ settings, stay: true }) });
     await load();
+  }
+
+  // A test render was asked for: look until the machine has taken it up, then every few seconds (see tick).
+  async function testStarted() {
+    setBusy("test");
+    for (let k = 0; k < 5; k++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const r = await load();
+      if ((r?.status?.tests || [])[0]?.state === "running") break;
+    }
+    setBusy(null);
+    setLook((n) => n + 1);
   }
 
   async function act(what: "stop" | "wake" | "delete") {
@@ -119,6 +137,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   const finished = state === "done";
   const ready = state === "waiting" && Boolean(st?.ready); // stopped at Ready: waits for Make, not for the match
   const out = st?.outputs;
+  const rendering = testing(st);
 
   const mine = admin || (me != null && run.by === me);
   const stepList = (
@@ -284,8 +303,8 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
                 from the settings this run has now. It reuses the AI&apos;s saved work, so no AI is paid again.
               </p>
               {mine ? (
-                <button className="btn primary" disabled={busy !== null} onClick={make}>
-                  {busy === "make" ? "Starting…" : "Make the draft"}
+                <button className="btn primary" disabled={busy !== null || rendering} onClick={make}>
+                  {busy === "make" ? "Starting…" : rendering ? "Rendering a test first…" : "Make the draft"}
                 </button>
               ) : (
                 <p className="muted">The person who started this run, or the owner, can press Make.</p>
@@ -293,7 +312,8 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             </div>
           )}
           {st?.cut && state !== "failed" && (
-            <CutBar key={id} cut={st.cut} ready={ready} mine={mine} working={busy !== null || (!ready && !finished)} onBuild={rebuild} />
+            <CutBar key={id} run={id} cut={st.cut} tests={testsOf(st)} ready={ready} mine={mine}
+              working={busy !== null || rendering || (!ready && !finished)} onBuild={rebuild} onTest={testStarted} />
           )}
           {state === "waiting" && !ready && <HelperLight />}
           {state === "waiting" && !ready && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}

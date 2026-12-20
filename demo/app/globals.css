@@ -250,6 +250,11 @@ details.card.fold[open] > summary { margin-bottom: 12px; }
 /* the bar stays in view while a slider further down is moved */
 .cutbar { position: sticky; top: 0; z-index: 2; background: var(--panel); padding-bottom: 4px; }
 .cutbar .stripes { display: flex; height: 44px; border-radius: 4px 4px 0 0; overflow: hidden; background: var(--panel2); }
+.cutbar .stripes { position: relative; } .cutbar .stripes.pick { cursor: pointer; }
+/* the part a test render would show */
+.cutbar .stripes b { position: absolute; top: 0; bottom: 0; min-width: 3px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 3px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
+.testrender { margin-top: 18px; } .testrender .row { align-items: flex-end; } .testrender label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.testrender input[type="range"] { width: min(320px, 70vw); } .testrender video { width: 100%; border-radius: 6px; }
 .cutbar .stripes i { display: block; flex: 1 1 0; min-width: 0; }
 .cutbar .blocks { display: flex; }
 .cutbar .blocks span { box-sizing: border-box; border-right: 2px solid var(--bg); background: var(--panel2); color: var(--muted); font: 11px var(--mono); padding: 5px 4px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

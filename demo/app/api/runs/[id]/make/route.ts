@@ -4,6 +4,7 @@
 import { HttpError, requireMember, requireOwnRun, route } from "@/lib/auth";
 import { continueRun, getRun, readStatus } from "@/lib/boat";
 import { checkChanged, type Changed } from "@/lib/settings";
+import { testing } from "@/lib/tests";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -29,6 +30,7 @@ export const POST = route(async (req: Request, ctx: Ctx) => {
   const { status } = await readStatus(id);
   const atReady = status?.state === "waiting" && Boolean(status.ready);
   if (!atReady && status?.state !== "done") throw new HttpError(409, "This run is not at Ready and has not finished, so there is nothing to make yet.");
+  if (testing(status)) throw new HttpError(409, "A test render is being made. Wait until it is finished, then try again.");
   const body = (await req.json().catch(() => ({}))) as { settings?: unknown; stay?: unknown };
   const settings = changed(body.settings);
   // stay: build the cut again with the new settings and stop at Ready again (nothing is rendered).

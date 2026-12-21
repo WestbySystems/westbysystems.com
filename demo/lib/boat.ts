@@ -181,6 +181,10 @@ export async function startConductor(runId: string): Promise<void> {
   const key = process.env.CONDUCTOR_BOAT_API_KEY || process.env.BOAT_API_KEY;
   if (!key || !ID.test(runId)) return;
   try {
+    // A carry-on calls this again: one conductor per run is enough while the first is still on.
+    const q = new URLSearchParams({ label: "app=tito-studio-conductor", limit: "100" });
+    const have = ((await boat(`/sandboxes?${q}`)).sandboxes || []) as Sandbox[];
+    if (have.some((s) => s.labels?.of === runId && !["stopped", "stopping", "deleted", "error"].includes(s.state))) return;
     await boat("/sandboxes", {
       method: "POST",
       body: JSON.stringify({

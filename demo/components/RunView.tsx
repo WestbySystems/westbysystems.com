@@ -386,8 +386,10 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
               )}
               {out?.premiere_zip && (
                 <p className="hint">
-                  The Premiere package is for your editor: unzip it, then in Premiere choose File &gt; Import and pick the .xml file inside.
-                  It is a big download. If it stops part-way, press the button again.
+                  The Premiere package is for your editor. Send them this one .zip file as it is (for example, put the .zip itself on
+                  Drive): do not unzip it and share the folder, because Drive hands a folder back in several pieces and files can go
+                  missing on the way. Your editor unzips it, then in Premiere chooses File &gt; Import and picks the .xml file
+                  inside. It is a big download. If it stops part-way, press the button again.
                 </p>
               )}
               {finished && run.stopsAt && (

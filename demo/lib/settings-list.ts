@@ -50,7 +50,7 @@ export const CONTROLS: Control[] = [
     "name": "Clips from outside the match",
     "plain": "Where the script asks for a clip or stock footage of something outside the match, such as a tiger, it puts a short clip from the internet over that line. It adds no time. With the AI on, an AI looks at what a search found, a small paid call for each request.",
     "kind": "switch",
-    "default": false
+    "default": true
    }
   ],
   "notBuilt": []
@@ -141,7 +141,7 @@ export const CONTROLS: Control[] = [
     "name": "How lively the intro is",
     "plain": "Fills the gaps in the opening lines so the picture changes about every 3 seconds, without adding a second. 1: kills of this match, cut fast. 2: also his own words, big on screen. 3: also quick zoom punches. His own clips always stay. New, and nobody has watched the result on a finished draft yet.",
     "kind": "choice",
-    "default": 0,
+    "default": 1,
     "choices": [
      {
       "value": 0,
@@ -402,14 +402,14 @@ export const CONTROLS: Control[] = [
     "name": "Stat graphics",
     "plain": "Where the script asks to show the score, the timeline, players left, buys, guns or health, a card shows it. Only what was really read from the match is shown; the rest is left for the editor with a reason. It adds no time. The look is a plain stand-in until Tito's own design arrives.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "text.highlights",
     "name": "Highlights",
     "plain": "Puts a ring on the players a note asks to highlight, following them on the minimap. A note that points at an ability, an area or gameplay footage is left for the editor with the reason, because the program does not know the exact place. New, and nobody has checked it on a finished draft yet.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "text.words",
@@ -501,28 +501,28 @@ export const CONTROLS: Control[] = [
     "name": "Tell the AI director everything about the match",
     "plain": "The AI director is told all the match reader saved, not a part of it: who was left after each kill, first blood, trades, the defuse, what each player bought, where the crowd was loudest, and every round of the match, so a line about another round can show that round. It is also told where the reader could not read the match. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.requests",
     "name": "The AI director answers your notes one by one",
     "plain": "The AI director gets each note you wrote for your editors with its number, and says for each one it can act on whether the picture does it, does part of it, or cannot. Your request list then shows its answer. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.parts",
     "name": "Tell the AI director which part of the video a line is",
     "plain": "Before the cut, the script is sorted into the opening hook, background lines, round lines, lines about something outside the match, and the closing line. With this on, the AI director is told which is which: it picks a lively picture for the hook and stops hunting for a match moment under background lines. With the switch that takes this match off background lines on as well, those lines are not sent to the AI director at all. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.reduced",
     "name": "The AI director still works when the match cannot be read",
     "plain": "On a broadcast the program cannot read (no kills, no player names, no team sheet), the AI director today does not run at all. With this on it still plans each round, from where the rounds are, your own time cues and a few pictures of the match it looks at. It cannot zoom on players or use the buy screen, and the draft says so. Looking at pictures costs money: about as much per round as a normal round, not yet measured. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.minimap_budget",
@@ -536,28 +536,28 @@ export const CONTROLS: Control[] = [
     "name": "The AI director cuts when you move on",
     "plain": "A line longer than the longest shot gets two pictures, cut at the word where you move on to the next thing, and a minimap may not sit still under a long line. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.hook",
     "name": "The AI director picks the moments for the opening",
     "plain": "The livelier intro fills the opening with the liveliest kills of the match. With this on, the AI director first reads the opening's lines and picks the kills that show what each line says (his clutch, his three in a row, that round), and the livelier intro uses those first. It is one small text question, a few cents, and looks at no pictures. It does something only when The livelier intro is switched on. Unproven.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "director.report",
     "name": "Check the AI director's choices against the match",
     "plain": "The report card gains a row: each match moment the AI director chose is held against what the match reader saw there. It counts moments in a replay, off the game, lines that run on past the game picture, moments where nothing happened nearby, and reasons that speak of a kill that was not recorded. It only reports; the cut is not changed. Free.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "notes.ai_reader",
     "name": "AI reads notes in unusual wording",
     "plain": "Where the program does not understand a note to the editor, an AI reads it. Only those notes are asked about, so a script in the usual wording costs about 10 cents, and one in a wholly new style up to about 2 dollars. It matters only when graphics or clips from the script's notes are switched on.",
     "kind": "switch",
-    "default": false
+    "default": true
    }
   ],
   "notBuilt": []
@@ -592,6 +592,66 @@ export const CONTROLS: Control[] = [
       "name": "1080p"
      }
     ]
+   }
+  ],
+  "notBuilt": []
+ },
+ {
+  "number": 11,
+  "id": "behind",
+  "name": "Behind the scenes",
+  "settings": [
+   {
+    "id": "match.find_minimap",
+    "name": "Find where the minimap is",
+    "plain": "Before reading the match, the program looks at a sample of frames for where this broadcast draws its minimap and how big it is, then reads it there. Off, it reads the usual place. Not yet proven on a broadcast that draws its minimap at another size.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "match.areas",
+    "name": "Learn the map's areas and where smokes landed",
+    "plain": "While reading the match, the program also learns the named areas of the map on this minimap, and where smokes and other abilities landed. The highlights use them to light up an area, a site or a smoke. The landings are a first version.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "cut.cue_pace",
+    "name": "Better timing for lines without a time cue",
+    "plain": "Where a section of the script has no time cue for each line, the lines are spread over the part of the round this script usually talks about, instead of stretching to the next round. Learnt from the script's own cues. Unproven on a finished draft.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "cut.crowd_peaks",
+    "name": "Show the loudest crowd moments",
+    "plain": "Under a line tied to no moment of the match, it prefers the moment the crowd or the casters were loudest. It never adds a clip or changes a length. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "match.from_twitch",
+    "name": "Take the match from Twitch",
+    "plain": "When YouTube refuses the rented computer, the run takes the same broadcast's recording from Twitch instead, lined up by a few seconds of YouTube's sound that the Mac sends. If it cannot be lined up, the Mac downloads the match as usual. Proven on one pair of videos only.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "match.pieces",
+    "name": "Download the match in pieces",
+    "plain": "How many pieces of the match the Mac downloads at once. More can be faster. If the pieces do not fit together exactly, it downloads in one go. Never tried on YouTube yet.",
+    "kind": "number",
+    "min": 1,
+    "max": 8,
+    "default": 1,
+    "whole": true
+   },
+   {
+    "id": "render.share_shots",
+    "name": "Make the effect shots once",
+    "plain": "The zooms, freezes and keyed presenter shots are made once for the Premiere package and used again in the draft, instead of twice. Only for a 1080p draft without review labels. Any problem: the draft makes them itself.",
+    "kind": "switch",
+    "default": true
    }
   ],
   "notBuilt": []

@@ -1,5 +1,5 @@
 "use client";
-// "Video style": the ten controls, drawn from the settings list. Everything starts at today's value, and
+// "Video style": the ten controls (and "Behind the scenes" for the owner), drawn from the settings list. Everything starts at today's value, and
 // only what somebody moves is sent with the next run.
 import type { CSSProperties, ReactNode } from "react";
 import { CONTROLS, inUse, say, step, usual, waitsFor, type Changed, type Setting, type Value } from "@/lib/settings";
@@ -133,7 +133,7 @@ export default function VideoStyle({
         </button>
       </div>
       <div className="controls">
-        {CONTROLS.map((c) => {
+        {CONTROLS.filter((c) => owner || c.id !== "behind").map((c) => {   // "Behind the scenes": the owner's page only
           const here = c.settings.filter((s) => s.id in used).length;
           return (
             <section key={c.id} className={`control ${here ? "moved" : ""}`} aria-labelledby={`control-${c.id}`}>

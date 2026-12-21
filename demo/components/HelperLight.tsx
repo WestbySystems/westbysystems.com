@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import type { HelperState } from "@/lib/types";
 import { api } from "./util";
 
-const SAY: Record<HelperState, string> = {
-  on: "Match helper: running. It fetches the match when YouTube refuses the build machine. The light does not promise that the download works.",
-  off: "Match helper: not running. If YouTube refuses the build machine, the run waits at the match until the helper is started again on the owner's Mac.",
-  unknown: "Match helper: can't tell right now whether it is running.",
+// A short line with a coloured dot; the rest of what it means sits in the line's tooltip.
+const SAY: Record<HelperState, [string, string]> = {
+  on: ["Match helper is running", "It fetches the match when YouTube refuses the build machine. The light does not promise that the download works."],
+  off: ["Match helper is not running", "If YouTube refuses the build machine, the run waits at the match until the helper is started again on the owner's Mac."],
+  unknown: ["Can't tell whether the match helper is running", "The page could not ask just now; it asks again every 15 seconds."],
 };
 
 export default function HelperLight() {
@@ -27,9 +28,12 @@ export default function HelperLight() {
   }, []);
   if (!helper) return null;
   return (
-    <p className={`helper ${helper}`} role="status">
+    <p className={`helper dotline ${helper}`} role="status" title={SAY[helper][1]}>
       <span className="lamp" aria-hidden="true" />
-      {SAY[helper]}
+      <span>
+        {SAY[helper][0]}
+        {helper === "off" && <span className="why">. {SAY[helper][1]}</span>}
+      </span>
     </p>
   );
 }

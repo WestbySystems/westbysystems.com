@@ -49,27 +49,25 @@ export default function MatchNeeded({ id, busy, onRetry }: { id: string; busy: b
   }
 
   return (
-    <div className="callout">
-      <p>
-        <strong>The run is waiting for the match recording.</strong> YouTube would not hand it to the build machine. Everything that does not
-        need the match has carried on.
-      </p>
-      <p className="note">
+    // The card above already says the run waits for the match; this says how to supply it.
+    <section className="group matchneeded">
+      <h3>Getting the match</h3>
+      <p className="hint">
         The helper on the owner&apos;s Mac fetches it by itself and hands it over. A match it has not fetched before takes about 25
         minutes, so only use the steps below if nothing has happened after half an hour.
       </p>
-      {wanted === undefined && <p className="muted">Reading what is needed…</p>}
+      {wanted === undefined && <p className="hint">Reading what is needed…</p>}
       {wanted && (
         <p>
           Needed: {wanted.url ? <a className="ext" href={wanted.url} target="_blank" rel="noreferrer">{wanted.url}</a> : "the match video"} from{" "}
           <strong>{hms(wanted.start_second)}</strong> to <strong>{hms(wanted.end_second)}</strong>.
         </p>
       )}
-      <ol className="ways">
+      <ol className="ways rlist">
         <li>
           <span>Ask YouTube once more from the build machine.</span>
-          <button className="btn" disabled={busy} onClick={onRetry}>
-            Try the match again
+          <button className="btn primary" disabled={busy} onClick={onRetry}>
+            Ask YouTube again
           </button>
         </li>
         <li>
@@ -92,6 +90,6 @@ export default function MatchNeeded({ id, busy, onRetry }: { id: string; busy: b
         </li>
       </ol>
       {note && <p className="note">{note}</p>}
-    </div>
+    </section>
   );
 }

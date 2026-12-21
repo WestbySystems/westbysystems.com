@@ -6,7 +6,7 @@ export default function Page() {
       <div className="brand big">
         <span className="dot" /> Studio
       </div>
-      <p className="muted">Sign in to start a video run.</p>
+      <p className="muted">Sign in to start a video.</p>
       <SignIn />
     </main>
   );

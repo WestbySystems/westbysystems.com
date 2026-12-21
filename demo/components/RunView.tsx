@@ -1,5 +1,5 @@
 "use client";
-// One run, live: what is happening now, what is done, what is still to come, and the results.
+// One run, live: one card that says what is happening now, the one thing to press, and the rest folded away.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { testing, testsOf } from "@/lib/tests";
 import type { RunDetail, Step } from "@/lib/types";
@@ -17,7 +17,10 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   const [log, setLog] = useState<string | null>(null);
   const [draftSrc, setDraftSrc] = useState<string | null>(null);
   const [look, setLook] = useState(0); // counted up to start looking every few seconds again
+  const [menu, setMenu] = useState(false); // the "•••" menu is open
+  const [showSteps, setShowSteps] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const menuBox = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,7 +40,24 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
     setRun(null);
     setDraftSrc(null);
     setLog(null);
+    setMenu(false);
+    setShowSteps(false);
   }, [id]);
+
+  // A click anywhere outside the open menu, or Escape, closes it.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: MouseEvent) => {
+      if (menuBox.current && !menuBox.current.contains(e.target as Node)) setMenu(false);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [menu]);
 
   useEffect(() => {
     let live = true;
@@ -102,6 +122,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
   }
 
   async function act(what: "stop" | "wake" | "delete") {
+    setMenu(false);
     if (what === "stop" && !confirm("Stop this run? What it has made so far is kept for 14 days.")) return;
     if (what === "delete" && !confirm("Delete this run and everything it made? This cannot be undone.")) return;
     setBusy(what);
@@ -117,6 +138,11 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
     }
   }
 
+  async function readLog() {
+    setMenu(false);
+    setLog((await api<{ log: string }>(`/api/runs/${id}/log`).catch((e) => ({ log: String(e.message) }))).log);
+  }
+
   // Download links last an hour, so get a fresh one at the moment of the click.
   async function download(which: "draft" | "premiere") {
     setBusy(which);
@@ -127,352 +153,405 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
     else setProblem("That file is not reachable right now. If the machine is asleep, wake it first.");
   }
 
-  if (!run) return <section className="card">{problem ? <p className="note bad">{problem}</p> : <p className="muted">Loading the run…</p>}</section>;
+  if (!run) {
+    return (
+      <div className="run">
+        <section className="card hero">{problem ? <p className="note bad">{problem}</p> : <p className="sub">Loading the run…</p>}</section>
+      </div>
+    );
+  }
 
   const st = run.status;
   const steps = st?.steps || [];
   const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
   const pct = Math.round(100 * Math.min(1, Math.max(0, st?.progress ?? (steps.length ? done / steps.length : 0))));
   const state = st?.state;
-  const finished = state === "done";
-  const ready = state === "waiting" && Boolean(st?.ready); // stopped at Ready: waits for Make, not for the match
+  const up = run.machine === "up";
+  const live = Boolean(st) && up; // the run's own report is shown only while its machine is on
+  const finished = live && state === "done";
+  const failed = live && state === "failed";
+  const ready = live && state === "waiting" && Boolean(st?.ready); // stopped at Ready: waits for Make, not for the match
+  const match = live && state === "waiting" && !st?.ready; // waiting for the match recording
   const out = st?.outputs;
   const rendering = testing(st);
-
   const mine = admin || (me != null && run.by === me);
+  const stuck = steps.find((s) => s.state === "failed");
+  const started = st?.started_at || run.createdAt;
+  const who = run.by && run.by.length <= 14 ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : "";
+
+  // The hero: a tone, one headline, one line under it, and a progress bar while it works.
+  let tone = "go";
+  let head = "Working";
+  let sub = "";
+  let bar: "pct" | "indet" | null = null;
+  if (run.machine === "asleep") {
+    tone = "off";
+    head = "This run is asleep";
+    sub = "Everything it made is kept for 14 days from when it went to sleep. Wake it to watch the draft or download the Premiere package; it goes back to sleep by itself after six hours.";
+  } else if (run.machine === "stopping") {
+    tone = "off";
+    head = "Going to sleep";
+    sub = "That takes a minute or two. Everything it made is kept for 14 days, and you can wake it again from this page.";
+  } else if (run.machine === "gone") {
+    tone = "bad";
+    head = "This run's machine is gone";
+    sub = "This run's machine no longer exists, so its files are gone.";
+  } else if (run.machine === "starting") {
+    head = "Starting the build machine";
+    sub = "This takes under a minute. Then it copies your Drive folder and gets to work.";
+    bar = "indet";
+  } else if (!st) {
+    tone = run.setupStatus === "failed" ? "bad" : "go";
+    head = run.setupStatus === "failed" ? "The run could not start" : "The machine is on and getting ready";
+    sub = run.setupStatus === "failed" ? "The owner can see the reason in the control panel." : run.statusProblem || "The first progress report arrives in a few seconds.";
+    bar = run.setupStatus === "failed" ? null : "indet";
+  } else if (finished) {
+    tone = "ok";
+    head = !out?.draft && !out?.premiere_zip ? "Finished. The chosen steps are done." : "Your draft is ready";
+    sub = [st.finished_at && `Finished ${clock(st.finished_at)}`, st.finished_at && `took ${between(st.started_at, st.finished_at)}`].filter(Boolean).join(" · ");
+  } else if (failed) {
+    tone = "bad";
+    head = stuck ? `Stopped at ${stuck.title}` : "Stopped on a problem";
+    sub = admin ? "Carrying on starts it again from the step that failed." : st.headline || `${done} of ${steps.length} steps done.`;
+  } else if (ready) {
+    head = "The cut is ready";
+    sub = "Nothing is rendered yet. Tune it, then make the draft.";
+  } else if (match) {
+    tone = "warn";
+    head = "Waiting for the match";
+    sub = "YouTube would not hand the match to the build machine. Everything that does not need the match has carried on.";
+  } else {
+    head = st.headline || "Working";
+    sub = [
+      steps.length > 0 && `Step ${Math.min(steps.length, done + 1)} of ${steps.length}`,
+      st.eta_seconds != null && st.eta_seconds > 0 && `about ${span(st.eta_seconds)} left`,
+      st.updated_at && `last report ${ago(st.updated_at)}`,
+    ].filter(Boolean).join(" · ");
+    bar = "pct";
+  }
+
+  // The "•••" menu: what is needed less often. Each item keeps the rule it had.
+  const canStop = mine && (run.machine === "up" || run.machine === "starting") && state !== "done";
+  const canSleep = admin && up && finished;
+  const canLog = admin && up;
+  const hasMenu = canStop || canSleep || canLog || admin;
+
   const stepList = (
-          <ol className="steps">
-            {steps.map((s) => (
-              <li key={s.id} className={s.state}>
-                <span className="mark">{s.state === "running" ? <span className="spin" /> : MARK[s.state]}</span>
-                <div className="body">
-                  <div className="line">
-                    <strong>{s.title}</strong>
-                    <span className="when">
-                      {s.state === "done" && s.started_at && s.ended_at && between(s.started_at, s.ended_at)}
-                      {s.state === "running" && s.started_at && `${between(s.started_at)} so far`}
-                      {s.state === "todo" && "to come"}
-                      {s.state === "skipped" && "skipped"}
-                      {s.state === "waiting" && "waiting"}
-                      {s.state === "failed" && "problem"}
-                    </span>
-                  </div>
-                  {s.what && <p className="what">{s.what}</p>}
-                  {s.state === "running" && s.progress != null && (
-                    <div className="bar small"><i style={{ width: `${Math.round(100 * s.progress)}%` }} /></div>
-                  )}
-                  {s.detail && s.state !== "todo" && <p className="detail">{s.detail}</p>}
-                  {s.problem && <p className="note bad">{s.problem}</p>}
-                </div>
-              </li>
-            ))}
-          </ol>
+    <ol className="steps">
+      {steps.map((s) => (
+        <li key={s.id} className={s.state}>
+          <span className="mark">{s.state === "running" ? <span className="spin" /> : MARK[s.state]}</span>
+          <div className="body">
+            <div className="line">
+              <strong>{s.title}</strong>
+              <span className="when">
+                {s.state === "done" && s.started_at && s.ended_at && between(s.started_at, s.ended_at)}
+                {s.state === "running" && s.started_at && `${between(s.started_at)} so far`}
+                {s.state === "todo" && "to come"}
+                {s.state === "skipped" && "skipped"}
+                {s.state === "waiting" && "waiting"}
+                {s.state === "failed" && "problem"}
+              </span>
+            </div>
+            {s.what && <p className="what">{s.what}</p>}
+            {s.state === "running" && s.progress != null && (
+              <div className="bar small"><i style={{ width: `${Math.round(100 * s.progress)}%` }} /></div>
+            )}
+            {s.detail && s.state !== "todo" && <p className="detail">{s.detail}</p>}
+            {s.problem && <p className="note bad">{s.problem}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 
+  const req = st?.requests;
+  const reqDone = req ? req.states.find((s) => s.state === "done")?.count ?? 0 : 0;
+  const reqLeft = req ? req.states.find((s) => s.state === "left for the editor")?.count : undefined;
+
   return (
-    <section className="card run">
-      <div className="runhead">
-        <div>
-          <h2>{nice(st?.video?.name || run.name)}</h2>
-          <p className="muted">
-            Started {clock(st?.started_at || run.createdAt)} ({ago(st?.started_at || run.createdAt)})
-            {run.by && run.by.length <= 14 ? ` by ${run.by.charAt(0).toUpperCase()}${run.by.slice(1)}` : ""}
+    <div className="run">
+      <section className={`card hero ${tone}`}>
+        <div className="herotop">
+          <p className="eyebrow">
+            {nice(st?.video?.name || run.name)}
+            <span className="when"> · Started {clock(started)} ({ago(started)}){who}</span>
           </p>
+          {hasMenu && (
+            <div className="more" ref={menuBox}>
+              <button type="button" className="morebtn" aria-label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                •••
+              </button>
+              {menu && (
+                <div className="runmenu" role="menu">
+                  {canLog && (
+                    <button type="button" role="menuitem" className="mi" onClick={readLog}>
+                      {log == null ? "Technical log" : "Refresh the technical log"}
+                    </button>
+                  )}
+                  {canLog && log != null && (
+                    <button type="button" role="menuitem" className="mi" onClick={() => { setLog(null); setMenu(false); }}>
+                      Hide the technical log
+                    </button>
+                  )}
+                  {canStop && (
+                    <button type="button" role="menuitem" className="mi" disabled={busy !== null} onClick={() => act("stop")}>
+                      {busy === "stop" ? "Stopping…" : "Stop this run"}
+                    </button>
+                  )}
+                  {canSleep && (
+                    <button type="button" role="menuitem" className="mi" disabled={busy !== null} onClick={() => act("stop")}>
+                      Put the machine to sleep now
+                    </button>
+                  )}
+                  {admin && (
+                    <button type="button" role="menuitem" className="mi danger" disabled={busy !== null} onClick={() => act("delete")}>
+                      Delete run
+                    </button>
+                  )}
+                  {admin && (
+                    <p className="mfoot">
+                      {run.id} · {run.type} machine{run.dollars != null ? ` · $${run.dollars.toFixed(2)} of machine time this month` : ""}
+                      {st?.cost?.ai_usd ? ` · $${st.cost.ai_usd.toFixed(2)} AI` : ""}
+                      {run.stopsAt && up ? ` · sleeps ${clock(run.stopsAt)}` : ""}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
-        <span className={`pill ${finished || ready ? "good" : state === "failed" ? "bad" : state === "waiting" ? "warn" : ""}`}>
-          {run.machine === "asleep"
-            ? "Asleep"
-            : run.machine === "stopping"
-              ? "Going to sleep"
-            : run.machine === "gone"
-              ? "Gone"
-              : finished
-                ? "Finished"
-                : state === "failed"
-                  ? "Stopped on a problem"
-                  : ready
-                    ? "Ready"
-                    : state === "waiting"
-                      ? "Waiting"
-                      : "Running"}
-        </span>
-      </div>
+        <h1>{head}</h1>
+        {sub && <p className="sub">{sub}</p>}
+        {bar === "indet" && <div className="bar indet"><i /></div>}
+        {bar === "pct" && (
+          <div className="barrow">
+            <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+            <span className="pct">{pct}%</span>
+          </div>
+        )}
+        {admin && up && !st && run.setupError && <pre className="log">{run.setupError}</pre>}
+      </section>
+
       {problem && <p className="note bad">{problem}</p>}
 
+      {/* The one thing to press, for the states that have one. */}
       {run.machine === "asleep" && (
-        <div className="callout">
-          <p>
-            <strong>This run&apos;s machine is asleep.</strong> Everything it made is kept for 14 days from when it went to sleep. Wake it to
-            watch the draft or download the Premiere package; it goes back to sleep by itself after six hours.
-          </p>
+        <div className="acts">
           {mine ? (
-            <button className="btn primary" disabled={busy !== null} onClick={() => act("wake")}>
+            <button className="btn primary big" disabled={busy !== null} onClick={() => act("wake")}>
               {busy === "wake" ? "Waking…" : "Wake it"}
             </button>
           ) : (
-            <p className="muted">The person who started this run, or the owner, can wake it.</p>
+            <p className="hint">The person who started this run, or the owner, can wake it.</p>
           )}
         </div>
       )}
-      {run.machine === "stopping" && (
-        <div className="callout">
-          <p>
-            <strong>This run&apos;s machine is going to sleep.</strong> That takes a minute or two. Everything it made is kept for 14 days,
-            and you can wake it again from this page.
-          </p>
-        </div>
-      )}
-      {run.machine === "gone" && <p className="note bad">This run&apos;s machine no longer exists, so its files are gone.</p>}
-      {run.machine === "starting" && (
-        <div className="now">
-          <div className="bar indet"><i /></div>
-          <p className="headline">Starting the build machine</p>
-          <p className="muted">This takes under a minute. Then it copies your Drive folder and gets to work.</p>
-        </div>
-      )}
-      {run.machine === "up" && !st && (
-        <div className="now">
-          <div className="bar indet"><i /></div>
-          <p className="headline">{run.setupStatus === "failed" ? "The run could not start" : "The machine is on and getting ready"}</p>
-          <p className="muted">
-            {run.setupStatus === "failed"
-              ? "The owner can see the reason in the control panel."
-              : run.statusProblem || "The first progress report arrives in a few seconds."}
-          </p>
-          {admin && run.setupError && <pre className="log">{run.setupError}</pre>}
-        </div>
-      )}
-
-      {st && run.machine === "up" && (
+      {failed && (
         <>
-          <div className="now">
-            <div className={`bar ${state === "failed" ? "bad" : finished ? "good" : ""}`}>
-              <i style={{ width: `${finished ? 100 : pct}%` }} />
+          {admin && (
+            <div className="acts">
+              <button className="btn primary big" disabled={busy !== null} onClick={() => carryOn(false)}>
+                {busy === "retry" ? "Starting…" : "Carry on"}
+              </button>
             </div>
-            <div className="nowrow">
-              <p className="headline">{finished && !out?.draft && !out?.premiere_zip ? "Finished. The chosen steps are done." : st.headline || (finished ? "Finished" : "Working")}</p>
-              <p className={`pct ${finished ? "good" : ""}`}>{finished ? "100%" : `${pct}%`}</p>
-            </div>
-            <p className="muted">
-              {steps.length > 0 && `${done} of ${steps.length} steps done`}
-              {!finished && state !== "failed" && st.eta_seconds != null && st.eta_seconds > 0 && ` · about ${span(st.eta_seconds)} left`}
-              {finished && st.finished_at && ` · took ${between(st.started_at, st.finished_at)}`}
-              {!finished && st.updated_at && ` · last report ${ago(st.updated_at)}`}
-            </p>
-          </div>
+          )}
+          {stuck?.problem && <p className="hint">What went wrong: {stuck.problem}</p>}
+        </>
+      )}
 
+      {live && st && (
+        <>
           {(finished || out?.draft) && (
-            <div className="results">
-              <h3>Your draft</h3>
-              {!finished && <p className="muted">The draft is ready to watch now. The run is still finishing the last steps.</p>}
+            <section className="results">
+              {!finished && <p className="hint">The draft is ready to watch now. The run is still finishing the last steps.</p>}
               {draftSrc ? (
                 <video controls preload="metadata" src={draftSrc} onError={() => setDraftSrc(null)} />
               ) : (
-                <p className="muted">{out?.draft ? "Loading the draft…" : "This run made no draft video."}</p>
+                <div className="noplayer">{out?.draft ? "Loading the draft…" : "This run made no draft video."}</div>
               )}
-              <div className="row wrap">
-                {out?.draft && (
-                  <button className="btn" disabled={busy !== null} onClick={() => download("draft")}>
-                    Download the draft{out.draft_seconds ? ` (${span(out.draft_seconds)})` : ""}
-                  </button>
-                )}
-                {out?.premiere_zip && (
-                  <button className="btn primary" disabled={busy !== null} onClick={() => download("premiere")}>
-                    Download the Premiere package{out.premiere_bytes ? ` (${size(out.premiere_bytes)})` : ""}
-                  </button>
-                )}
-              </div>
+              {(out?.premiere_zip || out?.draft) && (
+                <div className="acts">
+                  {out?.premiere_zip && (
+                    <button className="btn primary big" disabled={busy !== null} onClick={() => download("premiere")}>
+                      Download Premiere package{out.premiere_bytes ? ` (${size(out.premiere_bytes)})` : ""}
+                    </button>
+                  )}
+                  {out?.draft && (
+                    <button className="btn" disabled={busy !== null} onClick={() => download("draft")}>
+                      Download the draft{out.draft_seconds ? ` (${span(out.draft_seconds)})` : ""}
+                    </button>
+                  )}
+                </div>
+              )}
               {out?.premiere_zip && (
-                <p className="muted">
+                <p className="hint">
                   The Premiere package is for your editor: unzip it, then in Premiere choose File &gt; Import and pick the .xml file inside.
                   It is a big download. If it stops part-way, press the button again.
                 </p>
               )}
               {finished && run.stopsAt && (
-                <p className="muted">
+                <p className="hint">
                   These files stay ready until {clock(run.stopsAt)}. After that, press &quot;Wake it&quot; here to get them back (kept 14 days).
                 </p>
               )}
-            </div>
+            </section>
           )}
 
-          {ready && (
-            <div className="callout">
-              <p>
-                <strong>The cut is ready.</strong> Nothing is rendered yet. Make renders the draft and builds the Premiere package
-                from the settings this run has now. It reuses the AI&apos;s saved work, so no AI is paid again.
-              </p>
-              {mine ? (
-                <button className="btn primary" disabled={busy !== null || rendering} onClick={make}>
-                  {busy === "make" ? "Starting…" : rendering ? "Rendering a test first…" : "Make the draft"}
-                </button>
-              ) : (
-                <p className="muted">The person who started this run, or the owner, can press Make.</p>
-              )}
-            </div>
+          {match && <HelperLight />}
+          {match && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}
+          {match && !admin && (
+            <p className="hint">
+              Studio is fetching it another way. That usually sorts itself out within half an hour. Nothing made so far is lost.
+            </p>
           )}
-          {st?.cut && state !== "failed" && (
+
+          {st.cut && !failed && (
             <CutBar key={id} run={id} cut={st.cut} tests={testsOf(st)} picks={run.picks} thumbs={run.thumbs} finishedAt={finished && out?.draft ? st.finished_at : null} ready={ready} mine={mine}
               working={busy !== null || rendering || (!ready && !finished)} onBuild={rebuild} onTest={testStarted} />
           )}
-          {state === "waiting" && !ready && <HelperLight />}
-          {state === "waiting" && !ready && admin && <MatchNeeded id={id} busy={busy !== null} onRetry={() => carryOn(true)} />}
-          {state === "waiting" && !ready && !admin && (
-            <div className="callout">
-              <p>
-                <strong>The run is waiting for the match recording.</strong> YouTube would not hand the match to the build machine this
-                time, so Studio is fetching it another way. That usually sorts itself out within half an hour, and everything that
-                does not need the match has carried on meanwhile. Nothing made so far is lost.
+
+          {ready && (
+            <div className="acts makeit">
+              {mine ? (
+                <button className="btn primary big" disabled={busy !== null || rendering} onClick={make}>
+                  {busy === "make" ? "Starting…" : rendering ? "Rendering a test first…" : "Make the draft"}
+                </button>
+              ) : (
+                <p className="hint">The person who started this run, or the owner, can press Make.</p>
+              )}
+              <p className="hint">
+                Renders the draft and builds the Premiere package from the settings this run has now. It reuses the AI&apos;s saved work,
+                so no AI is paid again.
               </p>
             </div>
           )}
-          {state === "failed" && admin && (
-            <div className="callout">
-              <p><strong>The run stopped on a problem.</strong> Carrying on starts it again from the step that failed.</p>
-              <button className="btn" disabled={busy !== null} onClick={() => carryOn(false)}>
-                {busy === "retry" ? "Starting…" : "Carry on from the failed step"}
-              </button>
-            </div>
-          )}
 
-          {st.requests && (
-            <div className="notices">
-              <h3>What you asked your editors for</h3>
-              {st.requests.total === 0 ? (
-                <p className="muted">Your script has no requests for your editors.</p>
+          {req && (
+            <section className="group">
+              <h3>For your editor</h3>
+              {req.total === 0 ? (
+                <div className="rlist">
+                  <div className="rrow"><span className="rt"><b>Script requests</b><small>Your script has no requests for your editors.</small></span></div>
+                </div>
               ) : (
-                <>
-                  <p>Your script has {st.requests.total} requests for your editors. In this draft:</p>
-                  <ul>
-                    {st.requests.states.map((s) => (
-                      <li key={s.state}><strong>{s.count}</strong> {s.name}</li>
-                    ))}
-                  </ul>
-                  <details className="fold said">
-                    <summary>By kind of request</summary>
-                    <p className="muted">
-                      A request that asks for two things is counted under both, so these add up to more than the total. The
-                      kinds are sorted by keyword rules, which are right most of the time, not always.
-                    </p>
-                    <ul>
-                      {st.requests.kinds.map((k) => (
-                        <li key={k.kind}>
-                          <strong>{k.name}:</strong> {k.done} done, {k.partly} partly done, {k.left} left for your editor, {k.under_clip} under a clip you delivered
-                        </li>
+                <details className="rlist reqs">
+                  <summary className="rrow">
+                    <span className="rt">
+                      <b>Script requests</b>
+                      {reqLeft != null && <small>{reqLeft} left for your editor</small>}
+                    </span>
+                    <span className="rr">{reqDone} of {req.total} done</span>
+                  </summary>
+                  <div className="inner">
+                    <ul className="tally">
+                      {req.states.map((s) => (
+                        <li key={s.state}><strong>{s.count}</strong> {s.name}</li>
                       ))}
                     </ul>
-                  </details>
-                  {(st.requests.left.length > 0 || st.requests.left_more > 0) && (
-                    <details className="fold said">
-                      <summary>Read the requests left for your editor</summary>
-                      <ul>
-                        {st.requests.left.map((r, i) => (
-                          <li key={i}>
-                            <strong>{r.where}{r.clock ? ` (${r.clock} in the draft)` : ""}:</strong> {r.words}
-                            <span className="muted"> · {r.why}</span>
-                          </li>
+                    {req.kinds.length > 0 && (
+                      <div className="kinds">
+                        {req.kinds.map((k) => (
+                          <div key={k.kind} className="kind">
+                            <b>{k.name}</b>
+                            <span className="rbar" aria-hidden="true">
+                              <i className="d" style={{ flexGrow: k.done }} />
+                              <i className="p" style={{ flexGrow: k.partly }} />
+                              <i className="l" style={{ flexGrow: k.left }} />
+                              <i className="u" style={{ flexGrow: k.under_clip }} />
+                            </span>
+                            <small>{k.done} done · {k.partly} partly done · {k.left} left for your editor · {k.under_clip} under a clip you delivered</small>
+                          </div>
                         ))}
-                      </ul>
-                      {st.requests.left_more > 0 && (
-                        <p className="muted">And {st.requests.left_more} more that do not fit on this page.</p>
-                      )}
-                    </details>
-                  )}
-                </>
+                        <p className="hint">
+                          A request that asks for two things is counted under both, so these add up to more than the total. The kinds
+                          are sorted by keyword rules, which are right most of the time, not always.
+                        </p>
+                      </div>
+                    )}
+                    {(req.left.length > 0 || req.left_more > 0) && (
+                      <details className="fold said">
+                        <summary>Read the requests left for your editor</summary>
+                        <ul>
+                          {req.left.map((r, i) => (
+                            <li key={i}>
+                              <strong>{r.where}{r.clock ? ` (${r.clock} in the draft)` : ""}:</strong> {r.words}
+                              <span className="muted"> · {r.why}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {req.left_more > 0 && <p className="muted">And {req.left_more} more that do not fit on this page.</p>}
+                      </details>
+                    )}
+                  </div>
+                </details>
               )}
-            </div>
+            </section>
           )}
 
-          {(st.notices || []).length > 0 && (
-            <div className="notices">
+          {((st.notices || []).length > 0 || (st.report_card || []).length > 0) && (
+            <section className="group">
               <h3>Worth knowing</h3>
-              {(st.notices || []).map((n, i) => (
-                <div key={i} className={`note ${n.level === "warn" ? "warn" : ""}`}>
-                  {tidy(n.text)}
-                  {(n.lines || []).length > 0 && (
-                    <details className="fold said">
-                      <summary>{(n.lines || []).length === 1 ? "Read the line" : "Read the lines"}</summary>
-                      <ul>
-                        {(n.lines || []).map((l, k) => (
-                          <li key={k}><strong>{l.where}:</strong> {l.words}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              ))}
-            </div>
+              <div className="rlist">
+                {(st.notices || []).map((n, i) => (
+                  <div key={i} className={`rrow notice ${n.level === "warn" ? "warn" : ""}`}>
+                    <span className="lampdot" aria-hidden="true" />
+                    <div className="rt">
+                      <span>{tidy(n.text)}</span>
+                      {(n.lines || []).length > 0 && (
+                        <details className="fold said">
+                          <summary>{(n.lines || []).length === 1 ? "Read the line" : "Read the lines"}</summary>
+                          <ul>
+                            {(n.lines || []).map((l, k) => (
+                              <li key={k}><strong>{l.where}:</strong> {l.words}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {(st.report_card || []).length > 0 && (
+                  <details className="rrow card-fold">
+                    <summary>How well the match was read</summary>
+                    {(st.report_card || []).map((r, i) => (
+                      <p key={i}>
+                        <strong>{r.name}:</strong> {r.measured ? r.text : `not measured. ${r.why || ""}`}
+                        {admin && r.measured && r.source && <span className="muted"> (from {r.source})</span>}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </div>
+            </section>
           )}
 
-          {(st.report_card || []).length > 0 && (
-            <details className="fold">
-              <summary>How well the match was read</summary>
-              {(st.report_card || []).map((r, i) => (
-                <p key={i}>
-                  <strong>{r.name}:</strong> {r.measured ? r.text : `not measured. ${r.why || ""}`}
-                  {admin && r.measured && r.source && <span className="muted"> (from {r.source})</span>}
-                </p>
-              ))}
-            </details>
-          )}
-
-          {finished ? (
-            <details className="fold">
+          {steps.length > 0 && (finished ? (
+            <details className="stepsfold">
               <summary>What it did, step by step</summary>
               {stepList}
             </details>
           ) : (
             <>
-              <h3>Step by step</h3>
-              {stepList}
+              <div className="acts">
+                <button type="button" className="btn" aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>
+                  {showSteps ? "Hide the steps" : "Show the steps"}
+                </button>
+              </div>
+              {showSteps && <div className="stepsbox">{stepList}</div>}
             </>
-          )}
+          ))}
 
-          {!finished && state !== "failed" && !ready && (
-            <div className="callout quiet">
-              <p>
-                <strong>When it is done:</strong>{" "}
-                {st.when_done || "The draft will play on this page and the Premiere package will be ready to download."}
-              </p>
-              <p className="muted">You can close this page. The run keeps going, and it will be here when you come back.</p>
-            </div>
+          {!finished && !failed && !ready && (
+            <p className="hint">
+              When it is done: {st.when_done || "The draft will play on this page and the Premiere package will be ready to download."} You can
+              close this page. The run keeps going, and it will be here when you come back.
+            </p>
           )}
         </>
       )}
 
-      <div className="row wrap foot">
-        {mine && (run.machine === "up" || run.machine === "starting") && !finished && (
-          <button className="btn subtle" disabled={busy !== null} onClick={() => act("stop")}>
-            {busy === "stop" ? "Stopping…" : "Stop this run"}
-          </button>
-        )}
-        {admin && run.machine === "up" && finished && (
-          <button className="btn subtle" disabled={busy !== null} onClick={() => act("stop")}>
-            Put the machine to sleep now
-          </button>
-        )}
-        {admin && run.machine === "up" && (
-          <button
-            className="btn subtle"
-            onClick={async () => setLog((await api<{ log: string }>(`/api/runs/${id}/log`).catch((e) => ({ log: String(e.message) }))).log)}
-          >
-            {log == null ? "Show the technical log" : "Refresh the log"}
-          </button>
-        )}
-        {admin && (
-          <button className="btn subtle danger apart" disabled={busy !== null} onClick={() => act("delete")}>
-            Delete this run
-          </button>
-        )}
-        {admin && (
-          <span className="muted small">
-            {run.id} · {run.type} machine{run.dollars != null ? ` · $${run.dollars.toFixed(2)} of machine time this month` : ""}
-            {st?.cost?.ai_usd ? ` · $${st.cost.ai_usd.toFixed(2)} AI` : ""}
-            {run.stopsAt && run.machine === "up" ? ` · sleeps ${clock(run.stopsAt)}` : ""}
-          </span>
-        )}
-      </div>
       {admin && log != null && <pre className="log">{log}</pre>}
-    </section>
+    </div>
   );
 }

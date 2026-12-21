@@ -1,5 +1,5 @@
 "use client";
-// The frame around every page: the name, the tabs, the account button, and the guest-list check.
+// The frame around every page: the name, the tabs (owner only), the account button, and the guest-list check.
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { SignOutButton, UserButton } from "@clerk/nextjs";
@@ -23,25 +23,24 @@ export default function Shell({
       .catch((e) => setProblem(String(e.message || e)));
   }, []);
 
+  const owner = me?.role === "admin";
   return (
     <>
       <header className="top">
         <Link href="/" className="brand">
           <span className="dot" /> Studio
         </Link>
-        <nav>
-          <Link href="/" className={page === "studio" ? "on" : ""}>
-            Videos
-          </Link>
-          {me?.role === "admin" && (
-            <Link href="/admin" className={page === "admin" ? "on" : ""}>
-              Control panel
-            </Link>
-          )}
-          {me?.role === "admin" && (
-            <a href="/admin/map" target="_blank" rel="noreferrer">
-              System map
-            </a>
+        {/* One tab is no choice: the tabs show only for the owner, who has two. */}
+        <nav aria-label="Areas">
+          {owner && (
+            <>
+              <Link href="/" className={page === "studio" ? "on" : ""}>
+                Videos
+              </Link>
+              <Link href="/admin" className={page === "admin" ? "on" : ""}>
+                Control panel
+              </Link>
+            </>
           )}
         </nav>
         <div className="who">
@@ -52,8 +51,11 @@ export default function Shell({
         {problem && <div className="card bad">{problem}</div>}
         {me === undefined && !problem && <p className="muted">Loading…</p>}
         {me === null && (
-          <div className="card">
-            <h2>This login is not on the guest list</h2>
+          <div className="gate">
+            <span className="brand big">
+              <span className="dot" /> Studio
+            </span>
+            <h1>This login is not on the guest list</h1>
             <p className="muted">
               Studio is private. Ask the owner to add the email address you signed in with, or sign out and use the address that was invited.
             </p>
@@ -62,15 +64,15 @@ export default function Shell({
             </SignOutButton>
           </div>
         )}
-        {me && adminOnly && me.role !== "admin" && (
-          <div className="card">
-            <h2>This page is for the project owner</h2>
+        {me && adminOnly && !owner && (
+          <div className="gate">
+            <h1>This page is for the project owner</h1>
             <Link href="/" className="btn">
               Back to your videos
             </Link>
           </div>
         )}
-        {me && (!adminOnly || me.role === "admin") && children(me)}
+        {me && (!adminOnly || owner) && children(me)}
       </main>
     </>
   );

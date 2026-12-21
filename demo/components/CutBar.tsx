@@ -129,16 +129,22 @@ export default function CutBar({ run, cut, tests, picks, thumbs, finishedAt, rea
     return () => clearTimeout(timer);
   }, [behind, ready, working, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Laid out like the mock-up: the bar and a part to try first, then the video style, then (in RunView) Make the draft.
+  const heading = ready && mine && canTest ? "Try a part first" : ready || tuning ? "The planned video" : "What is on screen";
   return (
     <div className={`cut ${behind ? "behind" : ""}`}>
-      <h3>{ready || tuning ? "The planned video" : "What is on screen"}</h3>
-      <Bar cut={cut} {...(canTest && mine ? { picked, onPick: (s: number) => setPart(inside({ ...picked, from: s }, cut.seconds)) } : {})} />
-      {behind && !problem && <p className="muted" role="status">Building the cut again with your change. The bar still shows the cut before it.</p>}
-      {problem && <p className="note bad">{problem}</p>}
-      {(canTest || tests.length > 0) && (
-        <TestRender run={run} cut={cut} tests={tests} picks={picks || {}} thumbs={thumbs || {}} finishedAt={finishedAt} window={picked} onWindow={setPart} busy={working || (behind && ready)}
-          mine={mine && canTest} onStarted={onTest} />
-      )}
+      <section className="group">
+        <h3>{heading}</h3>
+        <div className="cutcard">
+          <Bar cut={cut} {...(canTest && mine ? { picked, onPick: (s: number) => setPart(inside({ ...picked, from: s }, cut.seconds)) } : {})} />
+          {behind && !problem && <p className="hint" role="status">Building the cut again with your change. The bar still shows the cut before it.</p>}
+          {problem && <p className="note bad">{problem}</p>}
+          {(canTest || tests.length > 0) && (
+            <TestRender run={run} cut={cut} tests={tests} picks={picks || {}} thumbs={thumbs || {}} finishedAt={finishedAt} window={picked} onWindow={setPart} busy={working || (behind && ready)}
+              mine={mine && canTest} onStarted={onTest} />
+          )}
+        </div>
+      </section>
       {tuning && mine && (
         <VideoStyle
           changed={changed ?? cut.settings}

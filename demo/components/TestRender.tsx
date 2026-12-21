@@ -92,35 +92,41 @@ export default function TestRender({ run, cut, tests, picks, thumbs, finishedAt,
 
   return (
     <div className="testrender">
-      <h3>{finishedAt ? "Watch a part of it" : "Watch a part of it first"}</h3>
+      {/* Before the draft, the bar above is headed "Try a part first"; after it, this part says what it is for. */}
+      {finishedAt && <h4>Watch a part of it</h4>}
       {mine ? (
         <>
-          <p className="muted">
+          <p className="hint">
             Pick a part on the bar or with the slider. Only that part is rendered, as a file of its own: the draft and the Premiere
             package stay as they are, and no AI is asked.
           </p>
-          <div className="row wrap">
-            <label>
-              Starts at {at(w.from)}
-              <input type="range" min={0} max={Math.max(0, Math.floor(seconds - w.long))} step={1} value={Math.round(w.from)}
+          <div className="rlist">
+            <label className="rrow col">
+              <span className="rline"><b>Part</b><span className="rr">{at(w.from)} to {at(w.from + w.long)}</span></span>
+              <input type="range" aria-label="Where the part starts" min={0} max={Math.max(0, Math.floor(seconds - w.long))} step={1} value={Math.round(w.from)}
                 onChange={(e) => onWindow(inside({ ...w, from: Number(e.target.value) }, seconds))} />
             </label>
-            <label>
-              Length
+            <label className="rrow">
+              <b>Length</b>
               <select value={w.long} onChange={(e) => onWindow(inside({ ...w, long: Number(e.target.value) }, seconds))}>
                 {lengths.map((s) => (
                   <option key={s} value={s}>{s % 60 === 0 && s >= TEST_SHORTEST ? `${s / 60} minute${s > 60 ? "s" : ""}` : `All of it (${at(s)})`}</option>
                 ))}
               </select>
             </label>
-            <label>
-              Picture
-              <select value={height} onChange={(e) => setHeight(Number(e.target.value))}>
-                <option value={360}>360p, quickest</option>
-                <option value={720}>720p</option>
-                <option value={1080}>1080p, sharpest</option>
-              </select>
-            </label>
+            <div className="rrow">
+              <b>Picture</b>
+              <div className="seg" role="radiogroup" aria-label="Picture">
+                {([[360, "360p", "quickest"], [720, "720p", ""], [1080, "1080p", "sharpest"]] as [number, string, string][]).map(([h, name, why]) => (
+                  <label key={h} className={height === h ? "on" : ""} title={why || undefined}>
+                    <input type="radio" name={`height-${run}`} checked={height === h} onChange={() => setHeight(h)} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="acts">
             <button className="btn" disabled={busy || sending || Boolean(running)} onClick={() => start(false)}>
               {sending ? "Starting…" : running ? "Rendering…" : `Render ${at(w.from)} to ${at(w.from + w.long)}`}
             </button>
@@ -132,7 +138,7 @@ export default function TestRender({ run, cut, tests, picks, thumbs, finishedAt,
           </div>
         </>
       ) : (
-        tests.length === 0 && <p className="muted">The person who started this run, or the owner, can render a part of it.</p>
+        tests.length === 0 && <p className="hint">The person who started this run, or the owner, can render a part of it.</p>
       )}
       {problem && <p className="note bad">{problem}</p>}
       {mine && finishedAt && (
@@ -161,7 +167,7 @@ function TestItem({ run, test: t, open, children }: { run: string; test: One; op
   const b = t.to ?? t.asked?.to;
   const name = a != null && b != null ? `${at(a)} to ${at(b)}` : "A test render";
   return (
-    <details className="fold" open={show} onToggle={(e) => setShow((e.target as HTMLDetailsElement).open)}>
+    <details className="fold tritem" open={show} onToggle={(e) => setShow((e.target as HTMLDetailsElement).open)}>
       <summary>
         {name}{t.height ? `, ${t.height}p` : ""}{t.against ? ", two side by side" : ""}{t.state === "running" ? ": rendering" : t.state === "failed" ? ": not made" : ""}
       </summary>
@@ -225,7 +231,7 @@ function Beside({ run, test: t, picked, mine }: { run: string; test: One; picked
       </ul>
       {t.same && <p className="note">In this part the changes make no difference: both look and sound the same. Pick another part.</p>}
       {missing.length > 0 && <p className="muted">The second one is made without {missing.join(" and ")}: this run never had that, and a test render asks no AI.</p>}
-      <div className="beside">
+      <div className="beside ab">
         <figure>
           <figcaption>With your changes{t.seconds ? `, ${at(t.seconds)} long` : ""}</figcaption>
           <Player run={run} test={t} />
@@ -235,18 +241,18 @@ function Beside({ run, test: t, picked, mine }: { run: string; test: One; picked
           <Player run={run} test={t} other />
         </figure>
       </div>
-      <div className="row wrap">
+      <div className="acts">
         <button className="btn subtle" onClick={both}>Play both from the start</button>
-        {mine && (
-          <span className="row wrap" role="group" aria-label="Which one is better?">
-            <span className="muted">Which is better?</span>
-            {([["this", "With my changes"], ["other", plain], ["same", "No difference"]] as [Pick, string][]).map(([p, name]) => (
-              <button key={p} className={`btn ${pick === p ? "primary" : "subtle"}`} aria-pressed={pick === p} disabled={saving} onClick={() => choose(p)}>{name}</button>
-            ))}
-            {pick && <span className="muted" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
-          </span>
-        )}
       </div>
+      {mine && (
+        <div className="thumbs" role="group" aria-label="Which one is better?">
+          <span className="ask">Which is better?</span>
+          {([["this", "With my changes"], ["other", plain], ["same", "No difference"]] as [Pick, string][]).map(([p, name]) => (
+            <button key={p} className={`btn soft ${pick === p ? "on" : ""}`} aria-pressed={pick === p} disabled={saving} onClick={() => choose(p)}>{name}</button>
+          ))}
+          {pick && <span className="hint" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
+        </div>
+      )}
       {problem && <p className="note bad">{problem}</p>}
     </div>
   );
@@ -278,11 +284,11 @@ function Thumbs({ run, ask, about, good, onGood }: {
     }
   }
   return (
-    <div className="row wrap thumbs" role="group" aria-label={ask}>
-      <span className="muted">{ask}</span>
-      <button className={`btn ${good === true ? "primary" : "subtle"}`} aria-pressed={good === true} disabled={saving} onClick={() => choose(true)}>👍 Good</button>
-      <button className={`btn ${good === false ? "primary" : "subtle"}`} aria-pressed={good === false} disabled={saving} onClick={() => choose(false)}>👎 Not good</button>
-      {good !== null && <span className="muted" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
+    <div className="thumbs" role="group" aria-label={ask}>
+      <span className="ask">{ask}</span>
+      <button className={`btn soft ${good === true ? "on" : ""}`} aria-pressed={good === true} disabled={saving} onClick={() => choose(true)}>Good</button>
+      <button className={`btn soft ${good === false ? "on" : ""}`} aria-pressed={good === false} disabled={saving} onClick={() => choose(false)}>Not good</button>
+      {good !== null && <span className="hint" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
       {problem && <span className="note bad">{problem}</span>}
     </div>
   );

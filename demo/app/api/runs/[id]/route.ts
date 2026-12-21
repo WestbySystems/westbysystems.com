@@ -1,6 +1,7 @@
 // One run: where it is, what it is doing, and links to what it made.
 import { requireAdmin, requireMember, route } from "@/lib/auth";
 import { deleteRun, downloadLink, getRun, readStatus, setLife } from "@/lib/boat";
+import { noteEnd, readSignals, runOf } from "@/lib/signals";
 import type { RunDetail } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,17 @@ export const GET = route(async (_req: Request, ctx: Ctx) => {
     if (finished && until > now + 600_000 && summary.stopsAt && Math.abs(new Date(summary.stopsAt).getTime() - until) > 600_000) {
       await setLife(id, Math.round((until - now) / 1000)).catch(() => {});
       detail.stopsAt = new Date(until).toISOString();
+    }
+    // What people said about it, where there is something to say something about. A finished run's settings are noted
+    // here: the machine cannot reach the record, and somebody looks at every run that finishes.
+    if (status && (status.state === "done" || status.tests?.some((t) => t.state === "done"))) {
+      const run = runOf(summary, status);
+      const had = await readSignals(run).catch(() => null); // not readable just now: nothing is shown and nothing written
+      const said = had && (await noteEnd(run, status, had).catch(() => had));
+      if (said) {
+        detail.picks = Object.fromEntries(said.picks.map((p) => [p.test, p.pick]));
+        detail.thumbs = Object.fromEntries(said.thumbs.map((t) => [t.key, t.good]));
+      }
     }
     const out = status?.outputs;
     if (out && (out.draft || out.premiere_zip)) {

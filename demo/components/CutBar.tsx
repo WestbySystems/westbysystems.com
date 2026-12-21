@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CutView } from "@/lib/types";
 import { inUse, type Changed } from "@/lib/settings";
-import type { TestRender as Test } from "@/lib/types";
+import type { Pick, TestRender as Test } from "@/lib/types";
 import TestRender, { inside, type Window } from "./TestRender";
 import VideoStyle from "./VideoStyle";
 
@@ -92,10 +92,13 @@ function locks(cut: CutView): Record<string, string> {
   return out;
 }
 
-export default function CutBar({ run, cut, tests, ready, mine, working, onBuild, onTest }: {
+export default function CutBar({ run, cut, tests, picks, thumbs, finishedAt, ready, mine, working, onBuild, onTest }: {
   run: string;
   cut: CutView;
   tests: Test[]; // the parts rendered alone so far
+  picks?: Record<string, Pick>; // which of two was picked, by test render
+  thumbs?: Record<string, boolean>; // thumbs up or down, by stretch
+  finishedAt?: string | null; // when the draft was finished; null while there is none to judge
   ready: boolean; // the run stands at Ready
   mine: boolean;
   working: boolean; // the machine is busy
@@ -133,7 +136,7 @@ export default function CutBar({ run, cut, tests, ready, mine, working, onBuild,
       {behind && !problem && <p className="muted" role="status">Building the cut again with your change. The bar still shows the cut before it.</p>}
       {problem && <p className="note bad">{problem}</p>}
       {(canTest || tests.length > 0) && (
-        <TestRender run={run} seconds={cut.seconds} tests={tests} window={picked} onWindow={setPart} busy={working || (behind && ready)}
+        <TestRender run={run} cut={cut} tests={tests} picks={picks || {}} thumbs={thumbs || {}} finishedAt={finishedAt} window={picked} onWindow={setPart} busy={working || (behind && ready)}
           mine={mine && canTest} onStarted={onTest} />
       )}
       {tuning && mine && (

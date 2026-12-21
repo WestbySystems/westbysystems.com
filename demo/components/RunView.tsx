@@ -312,7 +312,7 @@ export default function RunView({ id, admin, me, onChanged }: { id: string; admi
             </div>
           )}
           {st?.cut && state !== "failed" && (
-            <CutBar key={id} run={id} cut={st.cut} tests={testsOf(st)} ready={ready} mine={mine}
+            <CutBar key={id} run={id} cut={st.cut} tests={testsOf(st)} picks={run.picks} thumbs={run.thumbs} finishedAt={finished && out?.draft ? st.finished_at : null} ready={ready} mine={mine}
               working={busy !== null || rendering || (!ready && !finished)} onBuild={rebuild} onTest={testStarted} />
           )}
           {state === "waiting" && !ready && <HelperLight />}

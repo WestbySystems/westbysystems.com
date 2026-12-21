@@ -73,6 +73,7 @@ export type CutView = {
   settings: Record<string, boolean | number | string>; // the changed settings this cut was built with
   ai_saved: { director: boolean; memes: boolean }; // which of the AI's work can be used again without paying
   test_render?: boolean; // this run's machine can render a part of the cut alone
+  compare?: boolean; // and the same part with other settings beside it
 };
 
 export type TestRender = {
@@ -88,7 +89,32 @@ export type TestRender = {
   from?: number; // what was really rendered: whole shots
   to?: number;
   seconds?: number;
+  lines?: number[] | null; // the first and last script line in it
   file?: string | null;
+  // The same script lines of a cut built with other settings ({} = the usual ones), when that was asked for.
+  against?: {
+    settings: Record<string, boolean | number | string>;
+    from?: number;
+    to?: number;
+    seconds?: number;
+    file?: string | null;
+    missing?: string[]; // AI work these settings ask for and this run never had: "director", "memes"
+  } | null;
+  same?: boolean; // the two look and sound exactly the same in this part
+};
+
+// Which of two test renders is better: "this" is the run's own cut, "other" the one it was compared with.
+export type Pick = "this" | "other" | "same";
+export type Signals = {
+  version: number;
+  picks: { test: string; pick: Pick; at: string; by: string; lines: number[] | null;
+    settings: Record<string, boolean | number | string>; other: Record<string, boolean | number | string> }[];
+  // of "test": a test render; of "draft": a stretch of the finished draft. from and to: seconds in the video it was seen in.
+  thumbs: { key: string; of: "test" | "draft"; from: number; to: number; lines: number[] | null; good: boolean; at: string; by: string;
+    settings: Record<string, boolean | number | string> }[];
+  ended: { at: string; settings: Record<string, boolean | number | string> } | null; // what the finished draft was made with
+  kept: boolean; // also in the video's own record, which outlives the machine
+  tried?: string; // when that was last tried
 };
 
 // "up" = the machine is on; "asleep" = stopped by Boat, disk kept; "gone" = error or cancelled.
@@ -115,6 +141,8 @@ export type RunDetail = RunSummary & {
   status: RunStatus | null;
   statusProblem: string | null;
   links: { draft?: string; premiere?: string } | null;
+  picks?: Record<string, Pick>; // what was picked of two test renders, by the test render's id
+  thumbs?: Record<string, boolean>; // thumbs up (true) or down, by thumbKey()
   setupStatus?: string | null;
   setupError?: string | null;
 };

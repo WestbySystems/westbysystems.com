@@ -15,6 +15,11 @@ export function testsOf(status: RunStatus | null | undefined): TestRender[] {
   );
 }
 
+// What one thumbs up or down is about: a test render, or a stretch of the draft finished at that time.
+export function thumbKey(test: string | null, from = 0, to = 0, finished?: string | null): string {
+  return test ?? `draft ${Math.round(from)}-${Math.round(to)} ${finished || ""}`;
+}
+
 // The machine does one thing at a time: while this is true nothing else may start.
 export function testing(status: RunStatus | null | undefined): boolean {
   return testsOf(status).some((t) => t.state === "running");

@@ -71,6 +71,16 @@ export function say(s: Setting, value: Value): string {
   return String(value).slice(0, 40);
 }
 
+// The settings two cuts differ in, each with its two values in words. Left out: what does not show when the same
+// part of both is rendered in one size from the same saved AI plan.
+const NOT_SEEN = ["video.height", "director.model"];
+export function compared(a: Changed, b: Changed): { name: string; a: string; b: string }[] {
+  const [x, y] = [inUse(a), inUse(b)];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])]
+    .filter((id) => !NOT_SEEN.includes(id))
+    .map((id) => ({ name: BY_ID.get(id)!.name, a: say(BY_ID.get(id)!, x[id] ?? today(id)), b: say(BY_ID.get(id)!, y[id] ?? today(id)) }));
+}
+
 // How far one notch of the slider goes.
 export function step(s: Setting): number {
   const span = (s.max ?? 1) - (s.min ?? 0);

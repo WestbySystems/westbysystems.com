@@ -299,6 +299,16 @@ export const CONTROLS: Control[] = [
     "default": false
    },
    {
+    "id": "pacing.longest_shot",
+    "name": "Longest shot",
+    "plain": "How long one picture of the match may stay before the AI director is asked to cut to a second one. Used only when The AI director cuts when you move on is switched on.",
+    "kind": "number",
+    "unit": "seconds",
+    "min": 4.0,
+    "max": 20.0,
+    "default": 8.0
+   },
+   {
     "id": "pacing.reshoot",
     "name": "A re-shoot stays",
     "plain": "How long a re-shoot stays on screen when it was placed by the time in its file name. One the AI matched to a line uses its own length.",
@@ -391,6 +401,13 @@ export const CONTROLS: Control[] = [
     "id": "text.stat_cards",
     "name": "Stat graphics",
     "plain": "Where the script asks to show the score, the timeline, players left, buys, guns or health, a card shows it. Only what was really read from the match is shown; the rest is left for the editor with a reason. It adds no time. The look is a plain stand-in until Tito's own design arrives.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "text.highlights",
+    "name": "Highlights",
+    "plain": "Puts a ring on the players a note asks to highlight, following them on the minimap. A note that points at an ability, an area or gameplay footage is left for the editor with the reason, because the program does not know the exact place. New, and nobody has checked it on a finished draft yet.",
     "kind": "switch",
     "default": false
    },
@@ -490,6 +507,48 @@ export const CONTROLS: Control[] = [
     "id": "director.requests",
     "name": "The AI director answers your notes one by one",
     "plain": "The AI director gets each note you wrote for your editors with its number, and says for each one it can act on whether the picture does it, does part of it, or cannot. Your request list then shows its answer. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.parts",
+    "name": "Tell the AI director which part of the video a line is",
+    "plain": "Before the cut, the script is sorted into the opening hook, background lines, round lines, lines about something outside the match, and the closing line. With this on, the AI director is told which is which: it picks a lively picture for the hook and stops hunting for a match moment under background lines. With the switch that takes this match off background lines on as well, those lines are not sent to the AI director at all. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.reduced",
+    "name": "The AI director still works when the match cannot be read",
+    "plain": "On a broadcast the program cannot read (no kills, no player names, no team sheet), the AI director today does not run at all. With this on it still plans each round, from where the rounds are, your own time cues and a few pictures of the match it looks at. It cannot zoom on players or use the buy screen, and the draft says so. Looking at pictures costs money: about as much per round as a normal round, not yet measured. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.minimap_budget",
+    "name": "The AI director keeps to a minimap budget",
+    "plain": "The AI director is told how many seconds of minimap each round may have (from How much minimap and Longest minimap stretch) and says how much each minimap shot needs the map. Where it goes over, the shots that need the map least go back to gameplay of the same moment. The step that trades shots after the cut then leaves its choice alone. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.shot_length",
+    "name": "The AI director cuts when you move on",
+    "plain": "A line longer than the longest shot gets two pictures, cut at the word where you move on to the next thing, and a minimap may not sit still under a long line. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.hook",
+    "name": "The AI director picks the moments for the opening",
+    "plain": "The livelier intro fills the opening with the liveliest kills of the match. With this on, the AI director first reads the opening's lines and picks the kills that show what each line says (his clutch, his three in a row, that round), and the livelier intro uses those first. It is one small text question, a few cents, and looks at no pictures. It does something only when The livelier intro is switched on. Unproven.",
+    "kind": "switch",
+    "default": false
+   },
+   {
+    "id": "director.report",
+    "name": "Check the AI director's choices against the match",
+    "plain": "The report card gains a row: each match moment the AI director chose is held against what the match reader saw there. It counts moments in a replay, off the game, lines that run on past the game picture, moments where nothing happened nearby, and reasons that speak of a kill that was not recorded. It only reports; the cut is not changed. Free.",
     "kind": "switch",
     "default": false
    },

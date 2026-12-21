@@ -97,6 +97,17 @@ export async function readText(id: string, path: string): Promise<string | null>
   return r.content;
 }
 
+// As readText, for a file that will be written again: a machine that does not answer is an error, never "no such file".
+export async function readOwn(id: string, path: string): Promise<string | null> {
+  const r = await boat(`/sandboxes/${id}/files?path=${encodeURIComponent(path)}`, { okStatuses: [400, 404] });
+  if (r.status === 200 && typeof r.content !== "string") throw new HttpError(409, "The machine is not answering. Try again in a moment.");
+  return r.status === 200 ? r.content : null;
+}
+
+export async function writeText(id: string, path: string, content: string): Promise<void> {
+  await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path, content }) });
+}
+
 export async function readStatus(id: string): Promise<{ status: RunStatus | null; problem: string | null }> {
   const text = await readText(id, STATUS_PATH);
   if (text == null) return { status: null, problem: null };
@@ -258,7 +269,7 @@ export async function continueRun(id: string, changes: Record<string, unknown>, 
   const job = JSON.parse(text);
   job.options = { ...(job.options || {}), ...changes };
   if (!("test_render" in changes)) delete job.options.test_render; // an earlier test render is not asked for again
-  await boat(`/sandboxes/${id}/files`, { method: "PUT", body: JSON.stringify({ path: JOB_PATH, content: JSON.stringify(job, null, 2) }) });
+  await writeText(id, JOB_PATH, JSON.stringify(job, null, 2));
   await boat(`/sandboxes/${id}/commands`, { method: "POST", body: JSON.stringify({ command: runCommand(), detached: true }) });
   await setLife(id, 8 * 3600).catch(() => {});
   if (helpers && Array.isArray(job.options.hand_out) && job.options.hand_out.length) await startConductor(id);

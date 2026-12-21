@@ -253,7 +253,9 @@ details.card.fold[open] > summary { margin-bottom: 12px; }
 .cutbar .stripes { position: relative; } .cutbar .stripes.pick { cursor: pointer; }
 /* the part a test render would show */
 .cutbar .stripes b { position: absolute; top: 0; bottom: 0; min-width: 3px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 3px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
-.testrender { margin-top: 18px; } .testrender .row { align-items: flex-end; } .testrender label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.testrender { margin-top: 18px; } .testrender > .row:not(.thumbs) { align-items: flex-end; } .testrender .thumbs { margin: 10px 0; } .testrender .btn { white-space: normal; } .testrender label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.testrender .beside { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 10px 0; }
+.testrender figure { margin: 0; } .testrender figcaption { font-size: 13px; color: var(--muted); margin-bottom: 6px; } .testrender .differ { margin: 6px 0; padding-left: 18px; }
 .testrender input[type="range"] { width: min(320px, 70vw); } .testrender video { width: 100%; border-radius: 6px; }
 .cutbar .stripes i { display: block; flex: 1 1 0; min-width: 0; }
 .cutbar .blocks { display: flex; }

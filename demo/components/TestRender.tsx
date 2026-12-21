@@ -1,10 +1,10 @@
 "use client";
 // Render one to five minutes of the planned video and watch it here, before (or after) the whole draft is made.
 // The part is picked on the bar above or with the slider; the machine moves each end to the nearest cut.
-import { useEffect, useState } from "react";
-import { inUse, say, CONTROLS } from "@/lib/settings";
-import { TEST_LONGEST, TEST_SHORTEST } from "@/lib/tests";
-import type { TestRender as One } from "@/lib/types";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { compared, inUse, say, CONTROLS } from "@/lib/settings";
+import { TEST_LONGEST, TEST_SHORTEST, thumbKey } from "@/lib/tests";
+import type { CutView, Pick, TestRender as One } from "@/lib/types";
 import { api } from "./util";
 
 export const at = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
@@ -23,20 +23,20 @@ export function settingWords(settings: One["settings"]): string {
 }
 
 // One finished test render. The link is fetched when it is needed: it lasts an hour.
-export function Player({ run, test }: { run: string; test: One }) {
+export function Player({ run, test, other = false }: { run: string; test: One; other?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setProblem(null);
-    api<{ url: string }>(`/api/runs/${run}/test?t=${encodeURIComponent(test.id)}`)
+    api<{ url: string }>(`/api/runs/${run}/test?t=${encodeURIComponent(test.id)}${other ? "&side=other" : ""}`)
       .then((r) => live && setUrl(r.url))
       .catch((e: Error) => live && setProblem(e.message));
     return () => {
       live = false;
     };
-  }, [run, test.id, tries]);
+  }, [run, test.id, other, tries]);
   if (problem) {
     return (
       <p className="note bad">
@@ -52,28 +52,36 @@ export function Player({ run, test }: { run: string; test: One }) {
   );
 }
 
-export default function TestRender({ run, seconds, tests, window: w, onWindow, busy, mine, onStarted }: {
+export default function TestRender({ run, cut, tests, picks, thumbs, finishedAt, window: w, onWindow, busy, mine, onStarted }: {
   run: string;
-  seconds: number; // the length of the cut
+  cut: CutView;
   tests: One[];
+  picks: Record<string, Pick>;
+  thumbs: Record<string, boolean>;
+  finishedAt?: string | null; // when the draft was finished; null while there is none
   window: Window;
   onWindow: (w: Window) => void;
   busy: boolean; // the machine is working, or the bar is behind the controls
   mine: boolean;
   onStarted: () => Promise<unknown>;
 }) {
+  const seconds = cut.seconds;
+  const changes = compared(cut.settings, {});
   const [height, setHeight] = useState(720);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const lengths = [60, 120, 180, 240, TEST_LONGEST].filter((s) => s < seconds);
   if (seconds <= TEST_LONGEST) lengths.push(Math.max(1, Math.floor(seconds)));
+  const [now, setNow] = useState<Record<string, boolean | null>>({}); // pressed on this page, before the run is asked again
+  const said = (key: string) => (key in now ? now[key] : thumbs[key] ?? null);
+  const part = thumbKey(null, w.from, w.from + w.long, finishedAt);
   const running = tests.find((t) => t.state === "running");
 
-  async function start() {
+  async function start(compare: boolean) {
     setSending(true);
     setProblem(null);
     try {
-      await api(`/api/runs/${run}/test`, { method: "POST", body: JSON.stringify({ from: w.from, to: w.from + w.long, height }) });
+      await api(`/api/runs/${run}/test`, { method: "POST", body: JSON.stringify({ from: w.from, to: w.from + w.long, height, compare }) });
       await onStarted();
     } catch (e: any) {
       setProblem(e.message);
@@ -84,7 +92,7 @@ export default function TestRender({ run, seconds, tests, window: w, onWindow, b
 
   return (
     <div className="testrender">
-      <h3>Watch a part of it first</h3>
+      <h3>{finishedAt ? "Watch a part of it" : "Watch a part of it first"}</h3>
       {mine ? (
         <>
           <p className="muted">
@@ -113,23 +121,41 @@ export default function TestRender({ run, seconds, tests, window: w, onWindow, b
                 <option value={1080}>1080p, sharpest</option>
               </select>
             </label>
-            <button className="btn" disabled={busy || sending || Boolean(running)} onClick={start}>
+            <button className="btn" disabled={busy || sending || Boolean(running)} onClick={() => start(false)}>
               {sending ? "Starting…" : running ? "Rendering…" : `Render ${at(w.from)} to ${at(w.from + w.long)}`}
             </button>
+            {cut.compare && changes.length > 0 && !running && (
+              <button className="btn" disabled={busy || sending} onClick={() => start(true)}>
+                Render it twice: with your changes and without
+              </button>
+            )}
           </div>
         </>
       ) : (
         tests.length === 0 && <p className="muted">The person who started this run, or the owner, can render a part of it.</p>
       )}
       {problem && <p className="note bad">{problem}</p>}
+      {mine && finishedAt && (
+        <Thumbs run={run} ask={`The draft from ${at(w.from)} to ${at(w.from + w.long)}:`} about={{ from: w.from, to: w.from + w.long }}
+          good={said(part)} onGood={(v) => setNow((n) => ({ ...n, [part]: v }))} key={part} />
+      )}
       {tests.map((t, i) => (
-        <TestItem key={t.id} run={run} test={t} open={i === 0} />
+        <TestItem key={t.id} run={run} test={t} open={i === 0}>
+          {t.state !== "done" ? null : t.against ? (
+            <Beside run={run} test={t} picked={picks[t.id]} mine={mine} />
+          ) : (
+            <>
+              <Player run={run} test={t} />
+              {mine && <Thumbs run={run} ask="This part:" about={{ test: t.id }} good={said(t.id)} onGood={(v) => setNow((n) => ({ ...n, [t.id]: v }))} />}
+            </>
+          )}
+        </TestItem>
       ))}
     </div>
   );
 }
 
-function TestItem({ run, test: t, open }: { run: string; test: One; open: boolean }) {
+function TestItem({ run, test: t, open, children }: { run: string; test: One; open: boolean; children: ReactNode }) {
   const [show, setShow] = useState(open);
   const a = t.from ?? t.asked?.from;
   const b = t.to ?? t.asked?.to;
@@ -137,9 +163,9 @@ function TestItem({ run, test: t, open }: { run: string; test: One; open: boolea
   return (
     <details className="fold" open={show} onToggle={(e) => setShow((e.target as HTMLDetailsElement).open)}>
       <summary>
-        {name}{t.height ? `, ${t.height}p` : ""}{t.state === "running" ? ": rendering" : t.state === "failed" ? ": not made" : ""}
+        {name}{t.height ? `, ${t.height}p` : ""}{t.against ? ", two side by side" : ""}{t.state === "running" ? ": rendering" : t.state === "failed" ? ": not made" : ""}
       </summary>
-      {t.settings && <p className="muted">Made with {settingWords(t.settings)}.</p>}
+      {t.settings && !t.against && <p className="muted">Made with {settingWords(t.settings)}.</p>}
       {t.state === "running" && (
         <>
           <div className={`bar small ${t.progress == null ? "indet" : ""}`}><i style={t.progress == null ? undefined : { width: `${Math.round(100 * t.progress)}%` }} /></div>
@@ -147,7 +173,117 @@ function TestItem({ run, test: t, open }: { run: string; test: One; open: boolea
         </>
       )}
       {t.state === "failed" && <p className="note bad">{t.problem || "This test render could not be made."}</p>}
-      {t.state === "done" && show && <Player run={run} test={t} />}
+      {t.state === "done" && show && children}
     </details>
+  );
+}
+
+const MISSING: Record<string, string> = { director: "the AI director's plan", memes: "memes chosen by the AI" };
+
+// The same script lines twice: the run's own cut, and one with other settings (so far always the usual ones).
+function Beside({ run, test: t, picked, mine }: { run: string; test: One; picked?: Pick; mine: boolean }) {
+  const other = t.against!;
+  const box = useRef<HTMLDivElement>(null);
+  const [pick, setPick] = useState<Pick | undefined>(picked);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (picked) setPick(picked);
+  }, [picked]);
+  const plain = Object.keys(inUse(other.settings)).length === 0 ? "Without them" : "The other settings";
+  const differ = compared(t.settings || {}, other.settings);
+  const missing = (other.missing || []).map((m) => MISSING[m]).filter(Boolean);
+
+  // Both from the start. Two voices at once cannot be listened to, so the second is silent until its own sound is turned on.
+  function both() {
+    box.current?.querySelectorAll("video").forEach((v, i) => {
+      v.currentTime = 0;
+      v.muted = i > 0;
+      v.play().catch(() => {});
+    });
+  }
+  async function choose(p: Pick) {
+    const before = pick;
+    setSaving(true);
+    setPick(p);
+    setProblem(null);
+    try {
+      await api(`/api/runs/${run}/pick`, { method: "POST", body: JSON.stringify({ test: t.id, pick: p }) });
+    } catch (e: any) {
+      setPick(before);
+      setProblem(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div ref={box}>
+      <ul className="muted differ">
+        {differ.map((d) => (
+          <li key={d.name}>{d.name}: <strong>{d.a}</strong> instead of {d.b}</li>
+        ))}
+      </ul>
+      {t.same && <p className="note">In this part the changes make no difference: both look and sound the same. Pick another part.</p>}
+      {missing.length > 0 && <p className="muted">The second one is made without {missing.join(" and ")}: this run never had that, and a test render asks no AI.</p>}
+      <div className="beside">
+        <figure>
+          <figcaption>With your changes{t.seconds ? `, ${at(t.seconds)} long` : ""}</figcaption>
+          <Player run={run} test={t} />
+        </figure>
+        <figure>
+          <figcaption>{plain}{other.seconds ? `, ${at(other.seconds)} long` : ""}</figcaption>
+          <Player run={run} test={t} other />
+        </figure>
+      </div>
+      <div className="row wrap">
+        <button className="btn subtle" onClick={both}>Play both from the start</button>
+        {mine && (
+          <span className="row wrap" role="group" aria-label="Which one is better?">
+            <span className="muted">Which is better?</span>
+            {([["this", "With my changes"], ["other", plain], ["same", "No difference"]] as [Pick, string][]).map(([p, name]) => (
+              <button key={p} className={`btn ${pick === p ? "primary" : "subtle"}`} aria-pressed={pick === p} disabled={saving} onClick={() => choose(p)}>{name}</button>
+            ))}
+            {pick && <span className="muted" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
+          </span>
+        )}
+      </div>
+      {problem && <p className="note bad">{problem}</p>}
+    </div>
+  );
+}
+
+// Thumbs up or down on one stretch. Pressing the chosen one again takes it back.
+function Thumbs({ run, ask, about, good, onGood }: {
+  run: string;
+  ask: string;
+  about: { test: string } | { from: number; to: number };
+  good: boolean | null;
+  onGood: (v: boolean | null) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function choose(v: boolean) {
+    const before = good;
+    const now = good === v ? null : v;
+    onGood(now);
+    setSaving(true);
+    setProblem(null);
+    try {
+      await api(`/api/runs/${run}/thumb`, { method: "POST", body: JSON.stringify({ ...about, good: now }) });
+    } catch (e: any) {
+      onGood(before);
+      setProblem(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="row wrap thumbs" role="group" aria-label={ask}>
+      <span className="muted">{ask}</span>
+      <button className={`btn ${good === true ? "primary" : "subtle"}`} aria-pressed={good === true} disabled={saving} onClick={() => choose(true)}>👍 Good</button>
+      <button className={`btn ${good === false ? "primary" : "subtle"}`} aria-pressed={good === false} disabled={saving} onClick={() => choose(false)}>👎 Not good</button>
+      {good !== null && <span className="muted" role="status">{saving ? "Saving…" : "Saved with this run."}</span>}
+      {problem && <span className="note bad">{problem}</span>}
+    </div>
   );
 }

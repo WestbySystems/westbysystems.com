@@ -203,6 +203,11 @@ export default function Admin({ me }: { me: Me }) {
         </p>
       </section>
       <section className="card">
+        <h2>What people said about the videos</h2>
+        <p className="muted">One record per video: which of two test renders was picked, thumbs up or down, and the settings people ended on. It is only kept; nothing learns from it yet.</p>
+        <a className="btn" href="/api/signals" target="_blank" rel="noreferrer">Open the records</a>
+      </section>
+      <section className="card">
         <h2>System map</h2>
         <p className="muted">How every part of the pipeline fits together. Kept in a private store and only shown to owners.</p>
         <div className="row wrap">

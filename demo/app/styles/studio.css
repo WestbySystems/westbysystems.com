@@ -58,3 +58,9 @@
   .nowcard { padding: 18px; border-radius: 20px; }
   .nc-h { font-size: 21px; }
 }
+
+/* The three stages can be tapped to look around before a folder is checked. */
+.newrun .flow li > button { all: unset; cursor: pointer; display: block; width: 100%; }
+.newrun .flow li > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.newrun .nr-look { margin-top: 10px; align-self: flex-start; }
+.newrun #nr-folder, .newrun #nr-setup, .newrun #nr-start { scroll-margin-top: 80px; }

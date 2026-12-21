@@ -35,6 +35,8 @@ export default function NewRun({
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [script, setScript] = useState("");
   const [match, setMatch] = useState("");
+  // Set up and Start can be looked at before any folder is checked. Start stays off until a real folder is found.
+  const [look, setLook] = useState(false);
 
   async function runCheck(videoId?: string) {
     setBusy("check");
@@ -98,17 +100,33 @@ export default function NewRun({
   // In its own page each part is a card of its own, so the sliders sit on the page and not inside a white box.
   const box = (node: ReactNode, cls = "") => (full ? <section className={`card ${cls}`}>{node}</section> : node);
 
+  // Each stage can be tapped: it opens Set up and Start even with no folder yet, and goes to that part of the page.
+  const goTo = (where: "folder" | "setup" | "start") => {
+    if (where !== "folder") setLook(true);
+    setTimeout(() => {
+      if (where === "folder") window.scrollTo({ top: 0, behavior: "smooth" });
+      else document.getElementById(`nr-${where}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
+  };
   const stages = (
     <ol className="flow" aria-label="Stages">
-      <li className={!v ? "on" : "was"}>Folder</li>
-      <li className={v ? (ready ? "was" : "on") : ""}>Set up</li>
-      <li className={ready ? "on" : ""}>Start</li>
+      <li className={!v && !look ? "on" : v ? "was" : ""}>
+        <button type="button" onClick={() => goTo("folder")}>Folder</button>
+      </li>
+      <li className={v ? (ready ? "was" : "on") : look ? "on" : ""}>
+        <button type="button" onClick={() => goTo("setup")}>Set up</button>
+      </li>
+      <li className={ready ? "on" : ""}>
+        <button type="button" onClick={() => goTo("start")}>Start</button>
+      </li>
     </ol>
   );
+  const open = Boolean(v || look); // Set up and Start are on the page
 
   const folder = (
     <>
       <form
+        id="nr-folder"
         className="nr-folder"
         onSubmit={(e) => {
           e.preventDefault();
@@ -130,6 +148,11 @@ export default function NewRun({
         </div>
       </form>
       {problem && failedAt !== "start" && <p className="note bad">{problem}</p>}
+      {!v && !look && (
+        <button type="button" className="ul nr-look" onClick={() => goTo("setup")}>
+          Look at Set up and Start first
+        </button>
+      )}
     </>
   );
 
@@ -206,9 +229,10 @@ export default function NewRun({
   );
 
   // A video Studio already knows needs no links.
-  const links = v && !known && (
-    <div className="nr-links">
+  const links = ((v && !known) || (!v && look)) && (
+    <div className="nr-links" id="nr-setup">
       <h3>Links</h3>
+      {!v && <p className="note">No folder checked yet. These fill in by themselves once a Drive folder is found.</p>}
       <label>
         Script <span className="hint">the XMind share link for this video</span>
         <input type="url" value={script} onChange={(e) => setScript(e.target.value)} placeholder="https://app.xmind.com/share/…" />
@@ -224,8 +248,8 @@ export default function NewRun({
   );
 
   // Start and its one line. With the sliders it goes under them, as their footer.
-  const startBlock = v && (
-    <div className="nr-start">
+  const startBlock = open && (
+    <div className="nr-start" id="nr-start">
       {problem && failedAt === "start" && <p className="note bad">{problem}</p>}
       {moved > 0 && (
         <p className="note">
@@ -237,7 +261,9 @@ export default function NewRun({
           {busy === "start" ? "Starting…" : "Start"}
         </button>
         <span className="muted">
-          {pretend
+          {!v
+            ? "Check a Drive folder first. Until then you can look around and set the sliders."
+            : pretend
             ? "Rehearsal mode: this plays a two-minute practice run and builds nothing."
             : anyway && (empty || (!script.trim() && !copy) || !match.trim())
             ? "Owner override is on: this starts even without the links."
@@ -253,7 +279,7 @@ export default function NewRun({
     </div>
   );
 
-  const style = v && onChange && (
+  const style = open && onChange && (
     <VideoStyle changed={changed} onChange={onChange} runs={runs} owner={owner} footer={startBlock} onAdvanced={setAdvanced} />
   );
 
@@ -280,7 +306,7 @@ export default function NewRun({
       {stages}
       {folder}
       {choose}
-      {v && (
+      {open && (
         <>
           {found}
           {links}

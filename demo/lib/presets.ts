@@ -33,7 +33,7 @@ const RAW: Record<string, Position[]> = {
   zoom: [
     { name: "Calm", values: { "zoom.site": 0.8, "zoom.player": 0.65, "zoom.slow_motion": false } },
     { name: "Usual", values: {} },
-    { name: "Punchy", values: { "zoom.site": 0.5, "zoom.player": 0.4, "zoom.timing": true } },
+    { name: "Punchy", values: { "zoom.site": 0.5, "zoom.player": 0.4 } },
   ],
   camera: each("camera.behind", { minimap: "Minimap", colour: "Colour" }),
   // about 1.3 times as long, and 0.75 times as long, on each slider's notches
@@ -43,9 +43,9 @@ const RAW: Record<string, Position[]> = {
     { name: "Faster", values: { "pacing.clip": 2.5, "pacing.clip_shot": 2, "pacing.longest_shot": 6, "pacing.reshoot": 1.5 } },
   ],
   text: [
-    { name: "Clean", values: { "text.rings": false, "text.stat_cards": false, "text.highlights": false } },
+    { name: "Clean", values: { "text.rings": false, "text.stat_cards": false, "text.highlights": false, "text.title_cards": false, "text.end_screen": false, "text.words": false, "text.speech_bubbles": false } },
+    { name: "Fewer", values: { "text.title_cards": false, "text.end_screen": false, "text.words": false, "text.speech_bubbles": false } },
     { name: "Usual", values: {} },
-    { name: "Everything", values: { "text.title_cards": true, "text.end_screen": true, "text.words": true, "text.speech_bubbles": true } },
   ],
   sound: [
     { name: "Off", values: { "sound.level": false } },

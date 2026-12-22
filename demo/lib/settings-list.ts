@@ -51,6 +51,27 @@ export const CONTROLS: Control[] = [
     "plain": "Where the script asks for a clip or stock footage of something outside the match, such as a tiger, it puts a short clip from the internet over that line. It adds no time. With the AI on, an AI looks at what a search found, a small paid call for each request.",
     "kind": "switch",
     "default": true
+   },
+   {
+    "id": "memes.share_line",
+    "name": "Outside clips share a line",
+    "plain": "When the script asks for one of Tito's own clips and an outside clip on the same line, both are shown: his own first, the outside clip over the end of the line. Off, the outside clip is left for the editor.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "memes.try_next",
+    "name": "Try the next search result",
+    "plain": "When a meme or clip that a search found cannot be used, because it does not download or is too long, the next result is tried instead of giving up. It costs nothing extra.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "memes.make_way",
+    "name": "Automatic memes make way",
+    "plain": "When a meme the program chose by itself keeps something the script asks for off the screen, that meme is left out. Memes the script asks for always stay.",
+    "kind": "switch",
+    "default": true
    }
   ],
   "notBuilt": []
@@ -181,9 +202,16 @@ export const CONTROLS: Control[] = [
    {
     "id": "zoom.timing",
     "name": "Time-lapses and flashbacks",
-    "plain": "Makes the time-lapses, loops, flip-throughs and repeated clips the script asks for, over the line they belong to. What it cannot find is left for the editor. Nobody has checked the result on a finished draft yet.",
+    "plain": "Makes the time-lapses, loops, flip-throughs, slow-motion replays and repeated clips the script asks for, over the line they belong to. What it cannot find is left for the editor. Please check that each shows the right moment.",
     "kind": "switch",
-    "default": false
+    "default": true
+   },
+   {
+    "id": "zoom.map_fills",
+    "name": "The map fills the picture",
+    "plain": "The whole minimap is shown as large as it can be while every player on it stays in view, the way the published videos do, instead of small between two blurred strips.",
+    "kind": "switch",
+    "default": true
    },
    {
     "id": "zoom.site",
@@ -193,7 +221,7 @@ export const CONTROLS: Control[] = [
     "unit": "share",
     "min": 0.4,
     "max": 0.9,
-    "default": 0.65
+    "default": 0.55
    },
    {
     "id": "zoom.player",
@@ -226,6 +254,20 @@ export const CONTROLS: Control[] = [
     "default": 0.8
    },
    {
+    "id": "camera.fit",
+    "name": "Place him by where he stands",
+    "plain": "The program finds him in the camera take. His size then counts from his cap down, not from the empty green above him, nothing of his arms is cut off in a straight line, and he stands on the side from which he points into the picture, changing side when his hands say nothing. Beside the minimap he always stands on the right. Off, he is cut from the middle of the take.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "camera.true_colours",
+    "name": "Keep his colours true",
+    "plain": "The green light on him is taken off without changing other colours. Off, something yellow on him turns orange.",
+    "kind": "switch",
+    "default": true
+   },
+   {
     "id": "camera.behind",
     "name": "Behind him",
     "plain": "What the match shows behind him. With gameplay, the AI director may still pick the minimap for a line about positions. Clips the script puts behind him are kept either way.",
@@ -256,12 +298,40 @@ export const CONTROLS: Control[] = [
    {
     "id": "camera.replay_alone",
     "name": "A replay plays alone for",
-    "plain": "How much of a match replay is shown before his voice comes back over the rest of it.",
+    "plain": "How much of a match replay is shown before his voice comes back over the rest of it. A replay plays to its end where the next line has a picture of its own (see: A replay's end is never lost).",
     "kind": "number",
     "unit": "share",
     "min": 0.5,
     "max": 1.0,
     "default": 0.8
+   },
+   {
+    "id": "camera.replay_skips",
+    "name": "Long replays skip the waiting",
+    "plain": "A replay to the end of the round that is long jumps over the stretches in which nothing happens, so it always reaches its ending. Notes such as \"skip the boring bits\", \"skip to when Davai dies\" and \"cut before Jett pov\" are followed too. Off, such a replay stops after 40 seconds.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "camera.show_moments",
+    "name": "Show the moment a note names",
+    "plain": "For notes such as \"show these things\" or \"show TenZ using his ult\": the program works out what is named, checks it against the match, and moves a shot a few seconds when the moment would be missed. The request counts as done only when it is really on screen.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "camera.map_when_asked",
+    "name": "Show the map when a note needs it",
+    "plain": "Rings, arrows, labels and numbers can only be drawn on the minimap. When a note asks for one and the line shows only gameplay, one shot of the line shows the map at the same moment instead. The rest of the line stays gameplay.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "camera.replay_whole",
+    "name": "A replay's end is never lost",
+    "plain": "A replay normally hands over to his voice before it ends, and its last part runs on under his next line. With this on, that never happens to a line whose picture the AI director chose: the replay then plays to its end first, and the line shows what was chosen for it. A last part that would have been dropped is played too. The video gets a little longer. Unproven.",
+    "kind": "switch",
+    "default": true
    }
   ],
   "notBuilt": []
@@ -299,6 +369,13 @@ export const CONTROLS: Control[] = [
     "default": false
    },
    {
+    "id": "pacing.clip_clean",
+    "name": "Leave out the black and unusable parts of a clip",
+    "plain": "A clip file can hold several shots. The ones that are black, a menu, or were judged unusable when the program looked at the clip are not shown, and each shot is kept to its good part. Off, every shot of a clip with several is shown as it is.",
+    "kind": "switch",
+    "default": true
+   },
+   {
     "id": "pacing.longest_shot",
     "name": "Longest shot",
     "plain": "How long one picture of the match may stay before the AI director is asked to cut to a second one. Used only when The AI director cuts when you move on is switched on.",
@@ -317,6 +394,20 @@ export const CONTROLS: Control[] = [
     "min": 1.5,
     "max": 6.0,
     "default": 2.0
+   },
+   {
+    "id": "pacing.freeze_ends",
+    "name": "A frozen picture plays on",
+    "plain": "A frozen moment of the match stands still for at most 4.5 seconds. After that the match plays on from that same moment. Off, it stays frozen for as long as the line lasts.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "pacing.inner_pauses",
+    "name": "Pauses inside a line are closed",
+    "plain": "A silence of more than 0.4 seconds in the middle of a voiceover line is shortened to the pause kept between two lines. A pause you wrote (with dots), or one after a question or an exclamation, stays. On camera nothing is taken out. Unproven.",
+    "kind": "switch",
+    "default": true
    },
    {
     "id": "pacing.pause_before",
@@ -376,9 +467,9 @@ export const CONTROLS: Control[] = [
    {
     "id": "text.title_cards",
     "name": "Round title cards",
-    "plain": "At the start of each round a card shows the score, the joke title and each team's buy, as the script's heading has them. It adds no time. The look is a plain stand-in until Tito's own design arrives.",
+    "plain": "At the start of each round a card shows the round, the joke title, both teams and what each buys, as the script's heading has them. It adds no time.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "text.title_card_seconds",
@@ -393,37 +484,51 @@ export const CONTROLS: Control[] = [
    {
     "id": "text.end_screen",
     "name": "End screen",
-    "plain": "Where the script sends viewers to another video, a card with two empty boxes for YouTube's next-video links sits over that line. It adds no time. A script that does not ask gets none. The look is a plain stand-in until Tito's own design arrives.",
+    "plain": "Where the script sends viewers to another video, a card with two empty boxes for YouTube's next-video links covers the last seconds of the video. It adds no time. A script that does not ask gets none.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "text.stat_cards",
     "name": "Stat graphics",
-    "plain": "Where the script asks to show the score, the timeline, players left, buys, guns or health, a card shows it. Only what was really read from the match is shown; the rest is left for the editor with a reason. It adds no time. The look is a plain stand-in until Tito's own design arrives.",
+    "plain": "Where the script asks to show the score, the timeline, players left, buys, guns or health, a card shows it. Only what was really read from the match is shown; the rest is left for the editor with a reason. It adds no time.",
     "kind": "switch",
     "default": true
    },
    {
     "id": "text.highlights",
     "name": "Highlights",
-    "plain": "Puts a ring on the players a note asks to highlight, following them on the minimap. A note that points at an ability, an area or gameplay footage is left for the editor with the reason, because the program does not know the exact place. New, and nobody has checked it on a finished draft yet.",
+    "plain": "Puts a ring on the players a note asks to highlight, following them on the minimap. Named places on the map light up too, where the map's areas were read. What cannot be shown for sure is left for the editor with the reason.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "text.highlight_moves",
+    "name": "Highlight abilities, moves and stacks",
+    "plain": "For notes such as \"highlight the utility\", \"an arrow up mid\", \"highlight the rotates\" or \"highlight the stack\": names each ability at the player who uses it, draws arrows along the way players really walk, and rings players who stand together. Only what was seen in the match is drawn. Needs Highlights.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "text.map_drawings",
+    "name": "Drawings on the minimap",
+    "plain": "For notes such as \"show fake attackers in mid\", \"show his two kills on the minimap\", \"draw their crossfire\" or \"show soundwaves coming from them\": draws see-through made-up players, crosses, lines, sound waves and planned ways on the minimap. When who or where is not clear, nothing is drawn and the note stays with the editor.",
     "kind": "switch",
     "default": true
    },
    {
     "id": "text.words",
     "name": "Words, labels and numbers on screen",
-    "plain": "Puts words on screen where the script's notes ask for them, and labels, numbers and marks on players and places, on minimap shots only. It adds no time. What it cannot do stays marked for the editor. The look is a plain stand-in.",
+    "plain": "Puts his words on screen on black, as he says them, where the script's notes ask for it, and labels, numbers and marks on players and places on the minimap. It adds no time. What it cannot do stays marked for the editor.",
     "kind": "switch",
-    "default": false
+    "default": true
    },
    {
     "id": "text.speech_bubbles",
     "name": "Speech bubbles",
-    "plain": "Where Tito writes \"make KJ say ...\" under a line, his words go on screen in a bubble: at the player on the minimap when the match reader followed them there, otherwise at the lower edge. It adds no time. When it is not clear who speaks, the request stays with the editor. Not checked on a finished draft yet.",
+    "plain": "Where Tito writes \"make KJ say ...\" under a line, his words go on screen in a bubble: at the player on the minimap when the match reader followed them there, otherwise low in the picture with the speaker's face. It adds no time. When it is not clear who speaks, the request stays with the editor.",
     "kind": "switch",
-    "default": false
+    "default": true
    }
   ],
   "notBuilt": []
@@ -546,6 +651,20 @@ export const CONTROLS: Control[] = [
     "default": true
    },
    {
+    "id": "director.whole_plan",
+    "name": "Use every shot the AI director chose",
+    "plain": "Some of what the AI director chose used to be dropped when the cut was built: the picture behind him on the first line of a round, a second picture behind him, and the exact moment of a buy screen. With this on, all of it is used. Free. Unproven.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "director.point",
+    "name": "The AI director starts from what each line means",
+    "plain": "The AI director gets a rewritten brief: for each line it first says what the viewer should understand, then chooses the picture that shows it, and names the word an event should land on, so the program can time it. It is told which replay is about to play or has just played, checks its own plan before answering, and says where no footage shows what the line says. It costs about the same per round. Changing it pays for every round again. Tried on four rounds of two videos on 2026-12-21: judges who did not know which cut was which found that 65 of 100 lines showed their point at the right word; with the old brief it was 44.",
+    "kind": "switch",
+    "default": true
+   },
+   {
     "id": "director.report",
     "name": "Check the AI director's choices against the match",
     "plain": "The report card gains a row: each match moment the AI director chose is held against what the match reader saw there. It counts moments in a replay, off the game, lines that run on past the game picture, moments where nothing happened nearby, and reasons that speak of a kill that was not recorded. It only reports; the cut is not changed. Free.",
@@ -616,9 +735,30 @@ export const CONTROLS: Control[] = [
     "default": true
    },
    {
+    "id": "script.clip_slips",
+    "name": "Read a slip in the word \"clip\"",
+    "plain": "A name in the script is a clip when the word \"clip\" is written under it. With this on, \"cli\" or \"clpi\" counts too, but only when the name above it is exactly the name of a file in Clips. The run page says so each time. Off, such a clip is not shown and the run page only warns about it.",
+    "kind": "switch",
+    "default": true
+   },
+   {
     "id": "cut.cue_pace",
     "name": "Better timing for lines without a time cue",
     "plain": "Where a section of the script has no time cue for each line, the lines are spread over the part of the round this script usually talks about, instead of stretching to the next round. Learnt from the script's own cues. Unproven on a finished draft.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "cut.round_guard",
+    "name": "Keep every line inside its round",
+    "plain": "The moment of a line without a time cue is estimated. With this on, that estimate can never run past the end of the round the section is about, and a line whose own cue looks back to an earlier round shows that round, not the current one.",
+    "kind": "switch",
+    "default": true
+   },
+   {
+    "id": "cut.unrecorded",
+    "name": "Leave out lines you have not recorded",
+    "plain": "A line of the script that you never recorded is left out of the video, with its clips and replays, and the draft says which lines those are. A replay in the middle of a part you did record stays. A line that only could not be matched to the recording is never left out: it stays as a short silent gap, with the place in the recording to listen to. Off, every line without a recording is a silent gap.",
     "kind": "switch",
     "default": true
    },

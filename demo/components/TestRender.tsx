@@ -184,7 +184,7 @@ function TestItem({ run, test: t, open, children }: { run: string; test: One; op
   );
 }
 
-const MISSING: Record<string, string> = { director: "the AI director's plan", memes: "memes chosen by the AI" };
+const MISSING: Record<string, string> = { director: "the AI director's plan", memes: "memes chosen by the AI", intro_memes: "the memes and sounds an AI chooses for the opening at that level" };
 
 // The same script lines twice: the run's own cut, and one with other settings (so far always the usual ones).
 function Beside({ run, test: t, picked, mine }: { run: string; test: One; picked?: Pick; mine: boolean }) {

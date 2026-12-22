@@ -181,11 +181,40 @@ export const CONTROLS: Control[] = [
       "name": "3"
      }
     ]
+   },
+   {
+    "id": "intro.memes",
+    "name": "Memes an AI chooses for the opening, and sound hits",
+    "plain": "An AI reads the opening lines and picks internet memes and short sounds that land on his words. Normal: a few well-known memes and quiet sounds. Dank memes: fast, loud and absurd on purpose, with zooms, burnt colours, meme lettering made of his own words, air horns and a picture that jumps. His own clips always stay, and nothing gets longer. A small paid AI question. New, and not tried on a finished draft yet.",
+    "kind": "choice",
+    "default": "off",
+    "choices": [
+     {
+      "value": "off",
+      "name": "Off"
+     },
+     {
+      "value": "normal",
+      "name": "Normal"
+     },
+     {
+      "value": "dank",
+      "name": "Dank memes"
+     }
+    ]
+   },
+   {
+    "id": "intro.meme_volume",
+    "name": "Volume of the meme sounds",
+    "plain": "How loud the opening's meme sounds are: the air horns, booms and other sounds of the setting above. 100% is as loud as Normal or Dank memes has them, 50% sounds about half as loud, and 0% leaves the sounds out while the memes and the jumping picture stay. His voice, the replays and everything else keep their own loudness. Changing it does not ask the AI again.",
+    "kind": "number",
+    "unit": "share",
+    "min": 0.0,
+    "max": 1.0,
+    "default": 1.0
    }
   ],
-  "notBuilt": [
-   "Memes an AI chooses for the opening, and sound hits"
-  ]
+  "notBuilt": []
  },
  {
   "number": 4,

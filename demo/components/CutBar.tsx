@@ -89,6 +89,8 @@ function locks(cut: CutView): Record<string, string> {
   };
   if (!cut.ai_saved.director) out["director.on"] = "The AI director did not run for this cut. Start a new run to use it.";
   if (!cut.ai_saved.memes) out["memes.on"] = "No AI chose memes for this cut. Start a new run to have it choose.";
+  const chosen = cut.ai_saved.intro_memes || [];
+  if (!chosen.length) out["intro.memes"] = "No AI chose memes and sounds for this opening. Start a new run to have it choose.";
   return out;
 }
 

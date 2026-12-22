@@ -13,6 +13,7 @@ export type Cut = {
   duration: number;
   pieces: Piece[];
   overlays?: Overlay[];
+  sound_hits?: { line?: number | null; label?: string }[]; // short sounds on his words in the opening
   lines: Line[];
   media_durations?: Record<string, number>;
 };
@@ -38,7 +39,7 @@ export type Stretch = { t: number; long: number; a: [number, number]; b: [number
 export type Tag = "shot" | "extra" | "request" | "length" | "line";
 export type Side = {
   shows: string[]; // what is on screen under the line, in order
-  extras: string[]; // clips, memes and graphics put on top
+  extras: string[]; // clips, memes and graphics put on top, and sound hits
   why: string | null; // the AI director's own reason, when its choice is what plays
   seconds: number | null; // how long the line and what follows it last; null: the line is not in this draft
 };
@@ -270,6 +271,7 @@ const KINDS: [RegExp, string][] = [
   [/^STAT\b/, "stat card"], [/^TITLE CARD\b/, "title card"], [/^END SCREEN\b/, "end screen"], [/^SPEECH BUBBLE\b/, "speech bubble"],
   [/^HIGHLIGHT\b/, "highlight"], [/^ABILITY\b/, "ability name"], [/^ARROW\b/, "arrow"], [/^LABELS\b/, "name labels"], [/^NUMBERS\b/, "numbers"],
   [/^INTRO WORDS\b/, "intro words"], [/^INTRO highlight\b/, "intro highlight"], [/^WORDS\b/, "words"], [/^MARK\b/, "mark"],
+  [/^MEME WORDS\b/, "meme lettering"], [/^JOLT\b/, "picture jolt"], [/^SOUND\b/, "sound"],
   [/^MEME\b/, "meme"], [/^OUTSIDE CLIP\b/, "found clip"], [/^RESHOOT\b/, "re-shoot"],
 ];
 
@@ -321,7 +323,7 @@ function side(line: Line | null, saved: Saved, pieces: Map<number, Piece[]>, end
   const why = once(beats.map((x) => String(x.reason || "").trim()).filter(Boolean)).join(" Then: ");
   return {
     shows: once(mine.map((p) => (p.role === "vod-cue" ? "a replay: " : "") + shot(p, saved.cut, fine))),
-    extras: [...new Set((saved.cut.overlays || []).filter((o) => o.line === line.id).map(extra))],
+    extras: [...new Set([...(saved.cut.overlays || []), ...(saved.cut.sound_hits || []).map((h) => ({ rec_in: 0, dur: 0, ...h }))].filter((o) => o.line === line.id).map(extra))],
     why: why ? why.slice(0, 500) : null,
     seconds: r2((ends.get(line.id) ?? line.rec_in!) - line.rec_in!),
   };

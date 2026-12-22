@@ -37,6 +37,8 @@ const NEEDS: Record<string, string[]> = {
   "memes.share": ["memes.on", "director.on"],
   "memes.gap": ["memes.on", "director.on"],
   "memes.picky": ["memes.on", "director.on"],
+  "intro.memes": ["director.on"],
+  "intro.meme_volume": ["intro.memes", "director.on"],
   "minimap.share": ["minimap.goal"],
   "minimap.when": ["minimap.goal"],
   "minimap.longest": ["minimap.goal"],
@@ -50,7 +52,7 @@ const NEEDS: Record<string, string[]> = {
 export function waitsFor(id: string, changed: Changed): Setting | null {
   for (const need of NEEDS[id] || []) {
     const s = BY_ID.get(need);
-    if (s && (changed[need] ?? s.default) === false) return s;
+    if (s && [false, "off"].includes((changed[need] ?? s.default) as boolean | string)) return s;
   }
   return null;
 }

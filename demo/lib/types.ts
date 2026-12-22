@@ -72,7 +72,7 @@ export type CutView = {
   longest_minimap: { seconds: number; at: number } | null;
   cuts_per_minute: number | null;
   settings: Record<string, boolean | number | string>; // the changed settings this cut was built with
-  ai_saved: { director: boolean; memes: boolean }; // which of the AI's work can be used again without paying
+  ai_saved: { director: boolean; memes: boolean; intro_memes?: string[] }; // which of the AI's work can be used again without paying
   test_render?: boolean; // this run's machine can render a part of the cut alone
   compare?: boolean; // and the same part with other settings beside it
 };
@@ -99,7 +99,7 @@ export type TestRender = {
     to?: number;
     seconds?: number;
     file?: string | null;
-    missing?: string[]; // AI work these settings ask for and this run never had: "director", "memes"
+    missing?: string[]; // AI work these settings ask for and this run never had: "director", "memes", "intro_memes"
   } | null;
   same?: boolean; // the two look and sound exactly the same in this part
 };

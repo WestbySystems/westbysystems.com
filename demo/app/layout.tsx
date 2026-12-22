@@ -6,6 +6,7 @@ import "./styles/style.css";
 import "./styles/studio.css";
 import "./styles/run.css";
 import "./styles/admin.css";
+import "./styles/compare.css";
 
 export const metadata: Metadata = {
   title: "Studio",

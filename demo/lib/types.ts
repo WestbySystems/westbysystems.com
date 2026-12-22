@@ -1,5 +1,6 @@
 // Shapes shared by the pages and the API routes. The run status shape is the contract with the
 // Boat runner: see studio/CONTRACT.md.
+import type { Compared } from "./compare";
 import type { Changed } from "./settings";
 
 export type Role = "admin" | "member";
@@ -145,6 +146,43 @@ export type RunDetail = RunSummary & {
   thumbs?: Record<string, boolean>; // thumbs up (true) or down, by thumbKey()
   setupStatus?: string | null;
   setupError?: string | null;
+};
+
+// For the "Compare two runs" list. draft: null means it cannot be told without waking the machine.
+export type DraftInfo = { draft: boolean | null; seconds: number | null };
+
+export type CompareSide = {
+  id: string;
+  name: string;
+  video: string;
+  by: string;
+  createdAt: string;
+  machine: MachineState;
+  state?: RunStatus["state"];
+  mine: boolean; // this person may wake it
+  draft: string | null; // a link to the video, good for an hour
+  seconds: number | null;
+  settings?: Record<string, boolean | number | string> | null;
+  // Counted by the runs themselves; null where a run did not count it.
+  numbers: {
+    done: number | null;
+    partly: number | null;
+    left: number | null;
+    minimap: number | null;
+    presenter: number | null;
+    cutsPerMinute: number | null;
+    ai: number | null; // owner only
+  } | null;
+};
+
+export type Comparison = {
+  a: CompareSide;
+  b: CompareSide;
+  match: Compared | null;
+  // Why there is no match: a draft cannot be played yet, a run did not save its cut (the drafts can still be watched),
+  // or the two tell different stories.
+  why: "not ready" | "no cut" | "other story" | null;
+  settings: { name: string; a: string; b: string }[] | null; // changed settings the two were built with
 };
 
 export type FolderReport = {

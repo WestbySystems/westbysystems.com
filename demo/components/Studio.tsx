@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { byLabel } from "@/lib/names";
 import type { Changed } from "@/lib/settings";
 import type { Me, RunSummary } from "@/lib/types";
+import ComparePicker from "./ComparePicker";
 import NewRun from "./NewRun";
 import RunView from "./RunView";
 import { ago, api, nice } from "./util";
@@ -173,6 +174,7 @@ export default function Studio({ me }: { me: Me }) {
       {rehearsal}
       {problem && <p className="note bad">{problem}</p>}
       {runs == null && !problem ? <p className="muted">Loading…</p> : runs && <RunList runs={runs} open={null} onOpen={(id) => go({ kind: "run", id })} />}
+      {runs && runs.length > 1 && <ComparePicker runs={runs} admin={me.role === "admin"} me={byLabel(me.name, me.role)} />}
     </>
   );
 }

@@ -118,6 +118,27 @@ export async function readStatus(id: string): Promise<{ status: RunStatus | null
   }
 }
 
+// The files a finished run leaves beside its cut, by the name of its video. Read only; null when a file is not there.
+export async function readCutFile(id: string, video: string, file: "timeline.json" | "requests.json" | "director-plan.json"): Promise<string | null> {
+  if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(video)) return null;
+  const folder = `/home/user/tito-project/work/${video}`;
+  return readText(id, file === "director-plan.json" ? `${folder}/${file}` : `${folder}/studio/${file}`);
+}
+
+// The progress file of a run whose machine is asleep, read from the disk Boat saved, without waking it. null when it
+// cannot be told: that is never an error, since the run can still be woken and asked.
+export async function readSleepingStatus(id: string): Promise<RunStatus | null> {
+  try {
+    const signal = AbortSignal.timeout(8000);
+    const last = (await boat(`/sandboxes/${id}/snapshots/latest`, { signal })).snapshot?.id;
+    if (typeof last !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(last)) return null;
+    const body = await boat(`/snapshots/${last}/files?path=${encodeURIComponent("studio/status.json")}`, { signal });
+    return typeof body.state === "string" ? (body as RunStatus) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function downloadLink(id: string, path: string): Promise<string | undefined> {
   // Only files the runner put in its output folder may be handed out.
   if (!path.startsWith("/home/user/studio/out/") || path.includes("..")) return undefined;
